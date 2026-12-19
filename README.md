@@ -12,10 +12,11 @@ Extract the source archive. Open a terminal in the folder containing `pyproject.
 
 ```sh
 python -m pip install ".[notebook]"
+python -c "import sripple; print(sripple.__version__)"
 python -m jupyterlab
 ```
 
-Open `examples/synthetic_simulation.ipynb`. You can also copy this notebook alone to any writable folder. The installed package provides the supporting code. Choose **Restart Kernel and Run All Cells**. The first run uses Kjartansson constant Q with speeds specified at 20 Hz.
+The version check should print `0.5.0`. Open `examples/synthetic_simulation.ipynb` in the JupyterLab session you just started. You can also copy this notebook alone to any writable folder. The installed package provides the supporting code. Choose **Restart Kernel and Run All Cells**. The first run uses Kjartansson constant Q with speeds specified at 20 Hz.
 
 1. Check the soil profile, receiver geometry and source spectrum in Steps 1–3.
 2. Run the calculation in Step 4. Read any integration warnings before interpreting amplitudes.
@@ -28,13 +29,62 @@ If you installed the wheel with the notebook dependencies, run this command in a
 python -c "import sys, pathlib; p = pathlib.Path('synthetic_simulation.ipynb'); data = (pathlib.Path(sys.prefix) / 'share' / 'sripple' / 'examples' / p).read_bytes(); p.open('xb').write(data)"
 ```
 
+### If Jupyter says it cannot find SRipple
+
+Each notebook uses a Python environment called a kernel. If the terminal prints `0.5.0` but the notebook reports `Missing sripple` or `No module named 'sripple'`, stop the run. Errors about `sim` or `state` in later cells can follow from the failed import.
+
+In the same terminal environment where the version check succeeded, run this command to make the environment available in Jupyter.
+
+```sh
+python -m ipykernel install --user --name sripple-050 --display-name "SRipple 0.5.0"
+```
+
+Refresh JupyterLab, open the notebook and choose **Kernel → Change Kernel → SRipple 0.5.0**. Then choose **Restart Kernel and Run All Cells**. If the terminal version check also failed, complete the installation from the folder containing `pyproject.toml` first.
+
 ## Choose the physical model
 
 See [material damping](DAMPING_MODELS.md), [radial forces](RADIAL_SOURCE.md) and [transverse motion](docs/LOVE_AND_TRANSVERSE.md). The synthetic calculation includes body waves and surface waves. The optional theoretical modal calculation helps interpret the dispersion image.
 
 ## Check the installation
 
-For a source installation, run `python -m pip install ".[test,waveforms]"` and `python -m pytest tests`. For a wheel installation with the notebook dependencies, run `python verification/check_notebooks.py check-output` from the copied folder. Use a new output directory each time. The check runs the notebook and compares its traces, spectra, frequencies and dispersion picks with the supplied reference.
+### Run the optional notebook check
+
+Activate the Python environment where you installed SRipple with the `notebook` extra. The check runs a fresh copy of the installed example and compares the waveforms, frequencies, spectra and dispersion picks with the supplied reference. Your edited notebook stays unchanged.
+
+Choose **one** of the commands below. Run it in a writable folder. Each run needs a new output folder, so change `check-output` if that name already exists.
+
+**If you extracted the source archive**, open the folder containing `pyproject.toml` and run
+
+```sh
+python verification/check_notebooks.py check-output
+```
+
+**If you copied only the notebook**, use the checker installed with SRipple. You can run it from the folder containing your notebook.
+
+In Windows PowerShell, run
+
+```powershell
+$check = python -c "from pathlib import Path; import sys; print(Path(sys.prefix) / 'share/sripple/verification/check_notebooks.py')"
+python "$check" check-output
+```
+
+In Bash or Zsh, run
+
+```sh
+check=$(python -c "from pathlib import Path; import sys; print(Path(sys.prefix) / 'share/sripple/verification/check_notebooks.py')")
+python "$check" check-output
+```
+
+A successful run prints `Synthetic Simulation checks passed.` The output folder contains the executed notebook and `report.json` with the numerical differences.
+
+### Run the full test suite
+
+From the extracted source folder containing `pyproject.toml`, run
+
+```sh
+python -m pip install ".[test,waveforms]"
+python -m pytest tests
+```
 
 ## License and citation
 
