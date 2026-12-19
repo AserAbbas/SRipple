@@ -101,3 +101,40 @@ def test_mode_credits_distinguish_land_water_and_sensors():
         assert doi_url in s
         assert 'Bhaumik and Cox' in s.split('**Rayleigh waves on land**')[1].splitlines()[0]
         assert 'Abbas (2026), SRipple' in s.split('**Scholte waves under water**')[1].splitlines()[0]
+
+@pytest.mark.parametrize("positions,show,panels", [
+    ([[20, 22, 24]], False, 1),
+    ([[20, 22, 24]], True, 1),
+    ([[20, 22, 24], [24, 22, 20]], False, 1),
+    ([[20, 22, 24], [24, 22, 20]], True, 2),
+    ([[20, 22, 24], [20, 24]], False, 2),
+    ([[20, 22, 24], [-20, -22, -24]], False, 2),
+    ([[20, 22, 24], [20, 22, 24], [21, 23, 25]], False, 2),
+])
+def test_receiver_layout_panels(positions, show, panels):
+    groups = [dict(label=f"Group {i+1}", type="vertical_displacement", x_m=x)
+              for i, x in enumerate(positions)]
+    fig = sim.plot_geometry(model(), groups, show_identical_rows=show)
+    try:
+        assert len(fig.axes) == panels
+        ax = fig.axes[0]
+        assert fig.axes[-1].get_xlabel() == "Horizontal position x (m)"
+        expected = sorted(set().union(*positions))
+        np.testing.assert_array_equal(ax.lines[-1].get_xdata(), expected)
+        assert str(len(expected)) in ax.get_legend().get_texts()[-1].get_text()
+        if panels == 2:
+            tracks = fig.axes[1]
+            assert tracks.get_title() == "Receiver layout by sensor type"
+            assert ax.get_shared_x_axes().joined(ax, tracks)
+            assert [t.get_text() for t in tracks.get_yticklabels()] == [
+                f"Group {i+1} ({len(x)})" for i, x in enumerate(positions)]
+            for i, x in enumerate(positions):
+                np.testing.assert_array_equal(tracks.lines[i].get_xdata(), sorted(x))
+    finally:
+        plt.close(fig)
+
+
+def test_invalid_layout_flag_is_actionable():
+    groups = [dict(type="vertical_displacement", x_m=[20, 21])]
+    with pytest.raises(ValueError, match="SHOW_IDENTICAL_RECEIVER_ROWS.*True or False"):
+        sim.plot_geometry(model(), groups, show_identical_rows="False")

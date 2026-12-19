@@ -277,8 +277,9 @@ def run_simulation(profile,groups,source,*,source_x_m=0.,rtol=1e-4,max_refine=10
         solved_frequencies=len(missing),reused_frequencies=hits,components=components)
 
 
-def plot_geometry(profile,groups,source_x_m=0.,*,source_direction='vertical'):
-    """Plot the cross-section and separate receiver-group rows.
+def plot_geometry(profile,groups,source_x_m=0.,*,source_direction='vertical',
+                  show_identical_rows=False):
+    """Plot a cross-section and compare sensor layouts when positions differ.
     
     Parameters
     ----------
@@ -300,36 +301,79 @@ def plot_geometry(profile,groups,source_x_m=0.,*,source_direction='vertical'):
         perpendicular to the x receiver line. Transverse uses +y on both sides;
         radial points outward from the source.
     
+    show_identical_rows : bool, optional
+        Default: False.
+        Show separate rows even when all groups share the same positions.
+        One group always uses a single panel. Different positions always
+        produce a second panel. The comparison ignores input order.
+
     Returns
     -------
     matplotlib.figure.Figure
-        Receiver rows distinguish co-located groups, not depths.
+        The optional second panel shows one row per group and the receiver count.
     """
     import matplotlib.pyplot as plt
     checked=receiver_groups(profile,groups,source_x_m,source_direction=source_direction)
-    fig,(ax,tracks)=plt.subplots(2,1,figsize=(11,6),gridspec_kw={'height_ratios':[2,1.2]})
-    positions=np.r_[source_x_m,np.concatenate([g['x_m'] for g in checked])]
+    if not isinstance(show_identical_rows, (bool, np.bool_)):
+        raise ValueError("SHOW_IDENTICAL_RECEIVER_ROWS must be True or False without quotes.")
+    # receiver_groups sorts signed coordinates. Equal absolute offsets can
+    # still refer to receivers on opposite sides of the source.
+    first = checked[0]['x_m']
+    same = all(np.array_equal(first, g['x_m']) for g in checked[1:])
+    show_rows = len(checked) > 1 and (not same or show_identical_rows)
+    if show_rows:
+        row_height = 0.8 + 0.42 * len(checked)
+        fig, (ax, tracks) = plt.subplots(
+            2, 1, figsize=(11, 4.4 + row_height), sharex=True,
+            gridspec_kw={'height_ratios': [3.4, row_height]}, constrained_layout=True)
+    else:
+        fig, ax = plt.subplots(figsize=(11, 4.3), constrained_layout=True)
+    xs = np.unique(np.concatenate([g['x_m'] for g in checked]))
+    positions = np.r_[source_x_m, xs]
     pad=max(2.,np.ptp(positions)*.06);lo=positions.min()-pad;hi=positions.max()+pad
     base=sum(l.thickness for l in profile.layers);end=max(20.,base*1.4);top=0.
     earth = ('#F3CF93', '#D5E5C1', '#E7BBA7', '#E1D6EC', '#EDE1B9')
     for i,layer in enumerate(profile.layers):
         bottom=top+layer.thickness
         ax.axhspan(top,bottom,facecolor=earth[i%len(earth)],edgecolor='#938875',linewidth=.6)
-        ax.text(hi,bottom,f' Layer {i+1}',ha='right',va='bottom',fontsize=8);top=bottom
-    ax.axhspan(top,end,color='0.8',alpha=.5);ax.text(hi,end,' Half-space',ha='right',va='bottom',fontsize=8)
+        ax.text(hi-.012*(hi-lo),bottom-min(.018*end, .12*layer.thickness),f'Layer {i+1}',ha='right',va='bottom',fontsize=9);top=bottom
+    ax.axhspan(top,end,color='0.8',alpha=.5);ax.text(hi-.012*(hi-lo),end-.018*end,'Half-space',ha='right',va='bottom',fontsize=9)
     water=0 if profile.water is None else profile.water.depth
     if water:ax.axhspan(-water,0,color='#B9E3FA');ax.text(lo+.035*(hi-lo),-water/2,'Water',ha='left',va='center',clip_on=True)
     ax.axhline(0,color='0.3');ax.plot(source_x_m,0,'r>' if source_direction=='radial' else 'r*',ms=14,
         label={'vertical':'Vertical point force','radial':'Inline point force (+x)','transverse':'Horizontal +y force (out of section)'}[source_direction])
-    for i,g in enumerate(checked):
-        ax.plot(g['x_m'],np.zeros_like(g['x_m']),'v',color=f'C{i%10}',ms=5)
-        tracks.plot(g['x_m'],np.full(len(g['x_m']),i),'o',color=f'C{i%10}',ms=4)
-    ax.set(xlim=(lo,hi),ylim=(end,-max(water,2.)),ylabel='Depth below seabed (m)' if water else 'Depth below ground (m)',
+    # Draw each location once so a later group cannot hide a co-located one.
+    if len(checked) == 1:
+        label = f"{checked[0]['label']} ({len(xs)})"
+    elif same:
+        label = f"{len(xs)} shared positions · {len(checked)} groups"
+    else:
+        label = f"Receiver positions ({len(xs)})"
+    ax.plot(xs, np.zeros_like(xs), 'v', color='#146a9c', ms=6, label=label)
+    ax.set(xlim=(lo, hi), ylim=(end, -max(water, 2.)),
+           ylabel='Depth below seabed (m)' if water else 'Depth below ground (m)',
            title='Source and receivers at the seabed' if water else 'Source and receivers at the ground surface')
-    ax.legend(loc='upper left');tracks.axvline(source_x_m,color='r',ls=':',label='Source x')
-    tracks.set(yticks=np.arange(len(checked)),yticklabels=[g['label'] for g in checked],xlabel='Horizontal position x (m)',xlim=(lo,hi),ylim=(-.7,len(checked)-.3))
-    tracks.set_title('Receiver group rows separate co-located sensors; they do not represent depth',fontsize=10)
-    tracks.grid(axis='x',alpha=.2);fig.tight_layout();return fig
+    # Keep the legend clear of the surface, including for dry or shallow sites.
+    ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.0), ncol=2,
+              fontsize=9, frameon=False, handletextpad=0.5)
+    ax.set_title(ax.get_title(), y=1., pad=29)
+    xlabel = 'Horizontal position x (m)'
+    if not show_rows:
+        ax.set_xlabel(xlabel)
+        return fig
+
+    from textwrap import fill
+    labels = []
+    for i, g in enumerate(checked):
+        x = g['x_m']
+        tracks.plot(x, np.full(len(x), i), 'o', color=f'C{i % 10}', ms=4.5)
+        labels.append(fill(f"{g['label']} ({len(x)})", width=32))
+    tracks.axvline(source_x_m, color='r', ls=':', label='Source x')
+    tracks.set(yticks=np.arange(len(checked)), yticklabels=labels, xlabel=xlabel,
+               ylim=(len(checked) - 0.4, -0.6))
+    tracks.set_title('Receiver layout by sensor type', fontsize=10)
+    tracks.grid(axis='x', alpha=.2)
+    return fig
 
 
 def plot_source(source,*,source_direction='vertical'):

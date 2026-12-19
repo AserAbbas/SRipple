@@ -2,6 +2,12 @@
 
 Change the visible settings and run the edited cell before continuing. After changing the model or source, restart the kernel and run all cells. To change figures alone, start at Step 5.
 
+## Receiver layout in Step 2
+
+The cross-section shows each signed horizontal position once. The legend gives the receiver count for a single group. For multiple groups it gives the number of unique positions. If any group has different positions, the second panel lists every group with its own count in parentheses. Reading from top to bottom follows the group order in the input cell. All groups are at the same physical surface.
+
+For identical positions, set `SHOW_IDENTICAL_RECEIVER_ROWS = True` to see each group separately. This switch affects the figure only. Reordering a set of positions leaves the comparison unchanged. Receivers on opposite sides of the source have different positions even if the distances are equal.
+
 ## Output location
 
 Set `OUTPUT_FOLDER` near the top of the notebook.

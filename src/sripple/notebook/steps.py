@@ -31,10 +31,12 @@ def simulation_profile(
     return profile, profile_figure
 
 
-def geometry(profile, RECEIVER_GROUPS, SOURCE_X_M, SOURCE_DIRECTION):
+def geometry(profile, RECEIVER_GROUPS, SOURCE_X_M, SOURCE_DIRECTION, SHOW_IDENTICAL_RECEIVER_ROWS=False):
     receiver_setup = None
     receiver_setup = sim.receiver_groups(profile, RECEIVER_GROUPS, SOURCE_X_M, source_direction=SOURCE_DIRECTION)
-    geometry_figure = sim.plot_geometry(profile, RECEIVER_GROUPS, SOURCE_X_M, source_direction=SOURCE_DIRECTION)
+    geometry_figure = sim.plot_geometry(
+        profile, RECEIVER_GROUPS, SOURCE_X_M, source_direction=SOURCE_DIRECTION,
+        show_identical_rows=SHOW_IDENTICAL_RECEIVER_ROWS)
     plt.show()
     ui.table("Receiver groups", ["Label", "Type", "Count", "Units", "Gauge (m)"],
         [[g["label"], g["type"], len(g["x_m"]), g["unit"], g["gauge_length_m"]] for g in receiver_setup])
