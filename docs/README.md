@@ -1,4 +1,4 @@
-# Synthetic Simulation
+# <picture><source media="(prefers-color-scheme: dark)" srcset="brand/sripple-icon-dark.svg"><img src="brand/sripple-icon.svg" alt="SRipple" width="36" align="absmiddle"></picture> Synthetic Simulation
 
 [Open the notebook](../examples/synthetic_simulation.ipynb) · [Preview the results](Preview.html) · [Installation](../README.md#run-the-example)
 

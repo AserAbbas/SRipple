@@ -1,4 +1,9 @@
-# SRipple 0.5.0
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/sripple-dark.svg">
+  <img src="docs/brand/sripple.svg" alt="SRipple" width="320">
+</picture>
+
+**Version 0.5.0**
 
 Simulate seismic records for a point force acting on layered ground, with or without an overlying water layer. The [Synthetic Simulation notebook](examples/synthetic_simulation.ipynb) shows how the source, soil and receiver positions affect the motion recorded across an array.
 
