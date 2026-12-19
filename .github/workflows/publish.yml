@@ -1,0 +1,71 @@
+name: SRipple distribution
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Build and test only, or upload the tagged 0.5.0 release to public PyPI
+        type: choice
+        required: true
+        default: check
+        options:
+          - check
+          - publish
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build and check both distributions
+        run: |
+          python -m pip install --disable-pip-version-check build twine
+          python -m build
+          python -m twine check --strict dist/*
+          test -f dist/sripple-0.5.0-py3-none-any.whl
+          test -f dist/sripple-0.5.0.tar.gz
+      - name: Run the installed notebook and verify the reference arrays
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          python -m venv "$RUNNER_TEMP/sripple"
+          source "$RUNNER_TEMP/sripple/bin/activate"
+          python -m pip install "dist/sripple-0.5.0-py3-none-any.whl[notebook]"
+          python -m pip check
+          cd "$RUNNER_TEMP"
+          python "$VIRTUAL_ENV/share/sripple/verification/check_notebooks.py" check-output
+      - name: Record checksums
+        run: sha256sum dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: sripple-distributions
+          path: |
+            dist/sripple-0.5.0-py3-none-any.whl
+            dist/sripple-0.5.0.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.repository == 'AserAbbas/sripple' && github.ref == 'refs/tags/v0.5.0' && inputs.mode == 'publish'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/sripple/0.5.0/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: sripple-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3

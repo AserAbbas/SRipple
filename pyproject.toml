@@ -6,7 +6,13 @@ build-backend = "setuptools.build_meta"
 name = "sripple"
 version = "0.5.0"
 description = "Seismic wave modelling in layered elastic and viscoelastic media, including Scholte, Rayleigh and Love waves"
-readme = "README.md"
+readme = "docs/PYPI.md"
+keywords = ["seismology", "surface waves", "MASW", "Rayleigh", "Scholte", "Love", "attenuation", "dispersion"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Programming Language :: Python :: 3",
+]
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE.txt"]
 authors = [{name = "Aser Abbas"}]
