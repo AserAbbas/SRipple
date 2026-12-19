@@ -1,6 +1,5 @@
 """Protect the user-facing behavior independently of any particular viewer."""
 import json
-import sys
 from pathlib import Path
 
 import matplotlib
@@ -11,10 +10,9 @@ import pytest
 
 import sripple as sr
 EXAMPLES = Path(__file__).resolve().parents[1]/"examples"
-sys.path.insert(0,str(EXAMPLES))
-import notebook_session as guide
-import notebook_helpers as ui
-import simulation_helpers as sim
+from sripple.notebook import session as guide
+from sripple.notebook import helpers as ui
+from sripple.notebook import simulation as sim
 
 
 @pytest.mark.parametrize("name",["synthetic_simulation"])

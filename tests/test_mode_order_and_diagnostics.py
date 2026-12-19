@@ -1,13 +1,10 @@
 """Regressions for speed ordering, damping and guarded sparse corrections."""
 
-import sys
-from pathlib import Path
 import numpy as np
 import pytest
 import sripple as sr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
-import notebook_helpers as ui
+from sripple.notebook import helpers as ui
 
 
 def profile(loss=0.07):

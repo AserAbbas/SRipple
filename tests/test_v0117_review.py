@@ -1,7 +1,6 @@
 """Regression checks for the 0.1.16 review and notebook usability changes."""
 from pathlib import Path
 import inspect
-import sys
 import warnings
 import numpy as np
 import pytest
@@ -12,9 +11,8 @@ import sripple as pm
 from sripple import love
 from sripple import _love_matching as matching
 ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'examples'))
-import notebook_helpers as ui
-import simulation_helpers as sim
+from sripple.notebook import helpers as ui
+from sripple.notebook import simulation as sim
 
 def model():
     return pm.SeabedProfile.from_arrays([10.],[150.,400.],[500.,800.],[1800.,2000.],dp=[.02,.02],ds=[.03,.02])
@@ -128,11 +126,11 @@ def test_newton_failure_uses_checked_root_fallback(monkeypatch):
     _,boundary,_,residual=matching.polish(p,w,0.,.25,q,options)
     assert calls and residual<=options.residual_tolerance and boundary.k.imag>0
 
-@pytest.mark.parametrize('module',['notebook_helpers','simulation_helpers'])
+@pytest.mark.parametrize('module',[ui,sim])
 def test_public_notebook_function_parameters_have_help(module):
-    value=ui if module=='notebook_helpers' else sim
+    value=module
     for name,obj in vars(value).items():
-        if name.startswith('_') or not inspect.isfunction(obj) or obj.__module__!=module:continue
+        if name.startswith('_') or not inspect.isfunction(obj) or obj.__module__!=module.__name__:continue
         doc=inspect.getdoc(obj) or ''
         assert 'Returns\n-------' in doc,name
         for parameter in inspect.signature(obj).parameters:assert parameter+' :' in doc,(name,parameter)
@@ -144,7 +142,7 @@ def test_notebooks_expose_output_folder_and_function_help():
         text='\n'.join(''.join(c['source']) for c in nb['cells'])
         assert 'OUTPUT_FOLDER = None' in text and 'output_parent=output_parent' in text
         assert 'Shift+Tab' in text and 'NOTEBOOK_FUNCTIONS.md' in text
-    guide=(ROOT/'examples/NOTEBOOK_FUNCTIONS.md').read_bytes()
+    guide=(ROOT/'docs/NOTEBOOK_FUNCTIONS.md').read_bytes()
     guide.decode('utf-8');assert b'\r\r\n' not in guide
 
 def test_geometry_water_label_is_inside_axes():

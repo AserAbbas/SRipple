@@ -7,38 +7,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 from IPython.display import display, HTML
 import sripple as pm
-import notebook_helpers as ui
-import simulation_helpers as sim
-from notebook_session import grid, summary
-
-
-PROFILE_NAMES = ("custom", "water_reversal", "dry_reversal", "dry_halfspace", "dry_layer")
-
-
-def profile_inputs(name, layers, halfspace, water_depth_m):
-    """Select fresh example inputs, keeping the editable custom values intact.
-
-    The paired reversal models use the original Synthetic Simulation solids.
-    The half-space and single layer follow the material parameters exercised
-    in test_continuum.py and test_love_transverse.py, with 2% P and S loss.
-    Speeds are interpreted according to the damping law selected in Step 1.
-    """
-    if not isinstance(name, str) or name not in PROFILE_NAMES:
-        raise ValueError(f"PROFILE_NAME = {name!r}. Choose one of {', '.join(PROFILE_NAMES)}. "
-                         "Use 'custom' to apply your own layers, half-space and water depth.")
-    if name == "custom":
-        return layers, halfspace, water_depth_m
-    if name in ("water_reversal", "dry_reversal"):
-        return [
-            dict(thickness=6., vs=250., vp=1600., density=1900., dp=.005, ds=.03),
-            dict(thickness=8., vs=130., vp=1520., density=1700., dp=.006, ds=.04),
-        ], dict(vs=350., vp=1750., density=1950., dp=.003, ds=.015), (
-            10. if name == "water_reversal" else None)
-    soft = dict(vs=200., vp=400., density=1800., dp=.02, ds=.02)
-    if name == "dry_halfspace":
-        return [], soft, None
-    return [dict(thickness=10., **soft)], dict(vs=400., vp=800., density=2000.,
-                                               dp=.02, ds=.02), None
+from . import helpers as ui
+from . import simulation as sim
+from .session import grid, summary
 
 
 def simulation_profile(

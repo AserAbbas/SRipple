@@ -1,14 +1,12 @@
 """Regression tests for SRipple's notebook inputs and view-only controls."""
 from pathlib import Path
-import sys
 import numpy as np
 import pytest
 import matplotlib
 matplotlib.use("Agg")  # Standalone tests must also work on systems without Tcl/Tk.
 from matplotlib import pyplot as plt
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'examples'))
-import notebook_helpers as ui
-import simulation_helpers as sim
+from sripple.notebook import helpers as ui
+from sripple.notebook import simulation as sim
 
 
 def model(**options):
@@ -98,7 +96,7 @@ def test_mode_credits_distinguish_land_water_and_sensors():
         assert doi_url in msg
         assert "Scholte" in msg and "Abbas" in msg and "Bhaumik" not in msg
     for name in ('synthetic_simulation',):
-        book = json.loads((Path(ui.__file__).parent / (name+'.ipynb')).read_text(encoding='utf8'))
+        book = json.loads((Path(__file__).resolve().parents[1] / "examples" / (name+'.ipynb')).read_text(encoding='utf8'))
         s = ''.join(book['cells'][0]['source'])
         assert doi_url in s
         assert 'Bhaumik and Cox' in s.split('**Rayleigh waves on land**')[1].splitlines()[0]

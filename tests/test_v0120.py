@@ -1,7 +1,5 @@
 """Causal material conventions, search policies, diagnostics and sensor inputs."""
 from dataclasses import replace
-from pathlib import Path
-import sys
 import numpy as np
 import pytest
 import sripple as pm
@@ -76,14 +74,11 @@ def test_reference_speeds_and_bulk_loss(model, tmp_path):
     saved = pm.load_result(name)
     assert saved.profile == p
     np.testing.assert_array_equal(r.complex_wavenumber, saved.complex_wavenumber)
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"examples"))
-    try:
-        from notebook_helpers import make_profile
-        layered = make_profile([dict(thickness=2., **args)], args, water_depth_m=5.,
-                               damping_model=model, reference_frequency_hz=20.)
-        assert layered.at_frequency(15.).layers[0].ds == .4
-    finally:
-        sys.path.pop(0)
+    from sripple.notebook.helpers import make_profile
+    layered = make_profile([dict(thickness=2., **args)], args, water_depth_m=5.,
+                           damping_model=model, reference_frequency_hz=20.)
+    assert layered.at_frequency(15.).layers[0].ds == .4
+
 
 
 def test_reference_outside_requested_band_does_not_add_a_solver_row():

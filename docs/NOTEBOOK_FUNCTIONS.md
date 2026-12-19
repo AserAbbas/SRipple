@@ -8,9 +8,8 @@ Set `OUTPUT_FOLDER` near the top of the notebook.
 
     OUTPUT_FOLDER = "my_results"
 
-With a source release, `None` uses
-this release's `examples/outputs`, unless the advanced environment variable
-`SRIPPLE_NOTEBOOK_OUTPUT_PARENT` is set. An explicit setting takes priority over
+By default, SRipple creates `outputs` in the current working directory. From the source `examples` folder it uses the project root instead. You can override the default with the environment variable
+`SRIPPLE_NOTEBOOK_OUTPUT_PARENT`. An explicit setting takes priority over
 that variable. Absolute paths are recommended; relative paths use the kernel's
 working directory. The saved path is displayed after export.
 

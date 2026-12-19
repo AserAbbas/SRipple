@@ -1,6 +1,4 @@
 """Independent SH/Love and transverse point-force verification."""
-from pathlib import Path
-import sys
 import numpy as np
 import pytest
 from scipy.linalg import expm
@@ -8,8 +6,7 @@ from scipy.integrate import quad
 import sripple as pm
 from sripple.love import _surface_state,_elastic_phase,_elastic_roots
 from sripple.synthetics import _TransverseKernel
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'examples'))
-import simulation_helpers as sim
+from sripple.notebook import simulation as sim
 
 
 def profile(wet=False,loss=None):
@@ -187,7 +184,7 @@ def test_love_plots_share_selected_rank_and_export_roundtrip(tmp_path,monkeypatc
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    import notebook_helpers as ui
+    from sripple.notebook import helpers as ui
     from sripple.plotting import plot_love_modes,plot_love_shapes
     monkeypatch.setattr(ui,'notice',lambda *args,**kwargs:None)
     result=pm.compute_love_modes(profile(loss=.02),[5.,10.,20.])

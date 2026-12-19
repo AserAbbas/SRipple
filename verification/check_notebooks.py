@@ -34,8 +34,9 @@ def main():
     package = Path(sripple.__file__).resolve()
     assert Path(sys.prefix).resolve() in package.parents, "Run from the wheel environment, outside any SRipple checkout."
     installed = Path(sys.prefix)/'share'/'sripple'
-    shutil.copytree(installed,dest/'example files')
-    directory = dest/'example files'/'examples'
+    directory = dest/'standalone notebook'
+    directory.mkdir()
+    shutil.copy2(installed/'examples'/'synthetic_simulation.ipynb', directory)
     meta = {k:version(k) for k in ("sripple","numpy","scipy","matplotlib","ipykernel","jupyterlab","disba","numba","obspy")}
     meta['python']=sys.version.split()[0]
     print(meta,flush=True)

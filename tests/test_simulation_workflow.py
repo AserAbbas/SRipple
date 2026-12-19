@@ -1,6 +1,4 @@
 """Independent physical and transform checks for surface multi-sensor records."""
-from pathlib import Path
-import sys
 import numpy as np
 import pytest
 from scipy.integrate import quad
@@ -8,9 +6,8 @@ from scipy.special import j1
 import sripple as pm
 from sripple import synthetics as sy
 from _state_space_reference import boundary
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'examples'))
-import simulation_helpers as sim
-import notebook_helpers as ui
+from sripple.notebook import simulation as sim
+from sripple.notebook import helpers as ui
 
 
 def model(wet=False,layered=False,*,loss=None):

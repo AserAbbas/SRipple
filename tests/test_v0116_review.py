@@ -138,10 +138,8 @@ def test_tight_long_offset_transverse_integral_and_explicit_damping_defaults():
     with pytest.raises(ValueError,match='Positive'):pm.synthetic_sensor_records(p,[50.],r,components='ut',source_direction='transverse',damping=0.)
 
 def test_resolved_exclusions_are_exported_and_unresolved_paths_remain_blocked(tmp_path,monkeypatch):
-    from pathlib import Path
-    import sys,json
-    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'examples'))
-    import notebook_helpers as ui
+    import json
+    from sripple.notebook import helpers as ui
     monkeypatch.setattr(ui,'notice',lambda *args,**kwargs:None)
     r=pm.compute_love_modes(mud(),[34.])
     ui.export_love(r,tmp_path)

@@ -1,7 +1,5 @@
 """Material-law checks independent of the implementation of complex_moduli."""
 
-import sys
-from pathlib import Path
 import warnings
 import numpy as np
 from scipy.optimize import brentq
@@ -9,9 +7,8 @@ import pytest
 import sripple as sr
 from sripple.profile import complex_moduli
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"examples"))
-import notebook_helpers as ui
-import notebook_steps as steps
+from sripple.notebook import helpers as ui
+from sripple.notebook import steps as steps
 
 
 def make(law="kelvin_voigt", *, loss=.02, ref=20., layered=False):

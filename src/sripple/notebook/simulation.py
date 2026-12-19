@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 import time
 import numpy as np
-import notebook_helpers as ui
+from . import helpers as ui
 
 _IMPORTED_SHA=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 from sripple.waveform_io import SENSOR_TYPES, export_waveforms, WaveformExportError
@@ -28,7 +28,7 @@ def check_helpers():
     """
     if hashlib.sha256(Path(__file__).read_bytes()).hexdigest()!=_IMPORTED_SHA:
         raise RuntimeError('Simulation helpers changed. Restart the kernel and Run All.')
-    if ui.RELEASE_ROOT!=Path(__file__).resolve().parents[1]:
+    if ui.PACKAGE_DIR!=Path(__file__).resolve().parents[1]:
         raise RuntimeError('Helpers belong to different releases. Restart the kernel.')
 
 

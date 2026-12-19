@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import hashlib
 import numpy as np
-import notebook_helpers as ui
+from . import helpers as ui
 
 
 def _plain(value):
@@ -59,9 +59,6 @@ class Session:
     def record(self, folder, ns):
         import sripple
         settings = {name:ns[name] for keys in self.keys.values() for name in keys}
-        # Save the actual model rows even when the editable custom inputs differ.
-        if "selected_inputs" in settings:
-            settings["LAYERS"], settings["HALFSPACE"], settings["WATER_DEPTH_M"] = settings.pop("selected_inputs")
         custom = settings.pop("custom_source", None)
         if custom and settings.get("SOURCE_KIND") == "custom":
             settings["custom_source"] = "See exported force samples. Keep the notebook to reproduce the custom function."

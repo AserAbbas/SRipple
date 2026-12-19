@@ -1,16 +1,13 @@
 """Regression checks for the public waveform defaults and notebook notices."""
 import inspect
-from pathlib import Path
-import sys
 import warnings
 
 import numpy as np
 import pytest
 import sripple as sr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
-import simulation_helpers as sim
-import notebook_helpers as ui
+from sripple.notebook import simulation as sim
+from sripple.notebook import helpers as ui
 
 
 def ricker(**settings):

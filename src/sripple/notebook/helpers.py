@@ -14,7 +14,7 @@ from uuid import uuid4
 
 import numpy as np
 
-RELEASE_ROOT = Path(__file__).resolve().parents[1]
+PACKAGE_DIR = Path(__file__).resolve().parents[1]
 _IMPORTED_SHA = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 _SHOW_OUTPUT_TABLES = True  # Internal display state; set via setup_notebook/show_tables.
 SENSOR_LABELS = {'uz': 'Vertical displacement', 'ux': 'Radial displacement',
@@ -105,17 +105,11 @@ def setup_notebook(expected_version='0.5.0',*,show_tables=True):
     Returns
     -------
     pathlib.Path
-        Absolute release root.
+        Directory containing the installed SRipple package.
     """
     set_output_tables(show_tables)
     if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != _IMPORTED_SHA:
         raise RuntimeError('Notebook helpers changed. Restart the kernel, then Run All.')
-    source = RELEASE_ROOT/'src'
-    loaded = sys.modules.get('sripple')
-    if (source/'sripple').is_dir() and loaded is not None and Path(loaded.__file__).resolve().parent != (source/'sripple').resolve():
-        raise RuntimeError('This kernel already loaded sripple from another location. Restart the kernel and Run All.')
-    if (source/'sripple').is_dir() and str(source) not in sys.path:
-        sys.path.insert(0,str(source))
     package=importlib.import_module('sripple')
     if package.__version__!=expected_version:
         raise RuntimeError('This notebook expects '+expected_version+'; loaded '+package.__version__+'. Open the notebook supplied with your release.')
@@ -126,7 +120,7 @@ def setup_notebook(expected_version='0.5.0',*,show_tables=True):
     table('Environment actually used', ['Item','Value'], [
         ['Code version',package.__version__],['Code loaded from',str(Path(package.__file__).resolve())],
         ['Python',sys.version.split()[0]],['NumPy / SciPy',np.__version__+' / '+scipy.__version__]])
-    return RELEASE_ROOT
+    return PACKAGE_DIR
 
 
 def _law_label(profile):
@@ -808,7 +802,7 @@ def resolve_output_folder(output_parent=None):
     output_parent : str or pathlib.Path or None, optional
         Default: None.
         Selected parent. None uses SRIPPLE_NOTEBOOK_OUTPUT_PARENT if set,
-        otherwise examples/outputs in this release. Relative paths use the
+        otherwise outputs in the working directory (project root for examples). Relative paths use the
         kernel working directory; ~ is expanded. Blank strings are rejected.
     
     Returns
@@ -819,9 +813,12 @@ def resolve_output_folder(output_parent=None):
     """
     value=output_parent
     if value is None:
+        cwd = Path.cwd()
+        # Keep the distributed examples directory free of generated files.
+        default_root = cwd.parent if cwd.name == 'examples' and (cwd.parent/'pyproject.toml').is_file() else cwd
         value = (os.environ.get('SRIPPLE_NOTEBOOK_OUTPUT_PARENT')
                  or os.environ.get('SCHOLTE_NOTEBOOK_OUTPUT_PARENT')
-                 or str((RELEASE_ROOT/'examples' if (RELEASE_ROOT/'src/sripple').is_dir() else Path.cwd())/'outputs'))
+                 or str(default_root/'outputs'))
     if not isinstance(value,(str,os.PathLike)):raise TypeError('output_parent must be a path or None')
     if not str(value).strip():raise ValueError('Output folder cannot be blank; use None for the default')
     parent=Path(value).expanduser().absolute().resolve()
@@ -843,7 +840,7 @@ def new_run_folder(name,*,output_parent=None):
     output_parent : str or pathlib.Path or None, optional
         Default: None.
         Selected parent. None uses SRIPPLE_NOTEBOOK_OUTPUT_PARENT if set,
-        otherwise examples/outputs in this release. Relative paths use the
+        otherwise outputs in the working directory (project root for examples). Relative paths use the
         kernel working directory; ~ is expanded. Blank strings are rejected.
     
     Returns

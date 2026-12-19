@@ -1,13 +1,10 @@
 """Inline source tests. Independent Lamb spectra and contour residues."""
-from pathlib import Path
-import sys
 import numpy as np
 from scipy.special import jv
 import pytest
 import sripple as sr
 from _state_space_reference import boundary, continuum_root
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'examples'))
-import simulation_helpers as sim
+from sripple.notebook import simulation as sim
 
 
 def model(wet,layered=False,law='hysteretic'):

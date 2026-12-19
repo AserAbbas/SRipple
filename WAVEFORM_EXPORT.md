@@ -50,7 +50,7 @@ for message in report["errors"]:
     print(message)
 ```
 
-You can also pass the in-memory result of simulation_helpers.run_simulation. Specify `formats="csv"` explicitly. Omitting `formats` in Python keeps the previous selection of DAT, MiniSEED and SU.
+You can also pass the in-memory result of sripple.notebook.simulation.run_simulation. Specify `formats="csv"` explicitly. Omitting `formats` in Python keeps the previous selection of DAT, MiniSEED and SU.
 
 ```python
 report = sr.export_waveforms(simulation_result, r"D:/runs/shot_02", formats="csv")

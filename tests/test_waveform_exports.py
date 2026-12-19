@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import struct
-import sys
 
 import numpy as np
 import pytest
@@ -12,8 +11,7 @@ import pytest
 import sripple as sr
 from sripple.waveform_io import SENSOR_TYPES
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'examples'))
-import simulation_helpers as sim
+from sripple.notebook import simulation as sim
 
 
 def record(n=400,dt=.0025,x=(-10.125,-2.5,8.),sx=2.25,kinds=('vertical_displacement',)):

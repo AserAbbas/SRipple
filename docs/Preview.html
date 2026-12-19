@@ -91,8 +91,8 @@ table{font-variant-numeric:tabular-nums;border-collapse:collapse}th{background:#
 </style><nav><strong>SRipple · 0.5.0</strong><a href="#records">Synthetic Simulation</a></nav>
 <main><div class="label">Example results · Aser Abbas, PhD, PE · <a href="https://www.aserabbas.com/">www.aserabbas.com</a></div>
 <p>Inspect the five figures from a completed simulation. Expand the settings to see the inputs used for each step. Open the notebook in JupyterLab to run your own model.</p>
-<article id="records"><div class="label">01 &nbsp; / &nbsp; <a href="synthetic_simulation.ipynb">synthetic_simulation.ipynb</a></div><h1>Simulate receiver records</h1>
-<p>Choose a soil profile, a surface point force and receivers. Inspect the force actually used, then compare the arrivals and physical amplitudes across the array.</p>
+<article id="records"><div class="label">01 &nbsp; / &nbsp; <a href="../examples/synthetic_simulation.ipynb">synthetic_simulation.ipynb</a></div><h1>Simulate receiver records</h1>
+<p>Define the soil profile, a surface point force and receivers. Inspect the force actually used, then compare the arrivals and physical amplitudes across the array.</p>
 <p><strong>Notebook author</strong> · Aser Abbas, PhD, PE · <a href="https://www.aserabbas.com/">www.aserabbas.com</a><br />
 <strong>License</strong> · <a href="../LICENSE.txt">GNU GPL version 3 or later</a> (<code>GPL-3.0-or-later</code>).</p>
 <p><strong>Cite the software</strong> · If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.<br />
@@ -108,10 +108,10 @@ Abbas, Aser (2026). <em>SRipple</em> (Version 0.5.0) [Computer software]. Zenodo
 <p>The following guidance applies when you enable <code>RUN_MODAL_REFERENCE</code> and report theoretical modes. The default is <code>False</code>.</p>
 <p><strong>Rayleigh waves on land</strong> · Cite <a href="https://arxiv.org/abs/2611.19591">Bhaumik and Cox (2026)</a> for the thin-layer formulation used to calculate theoretical Rayleigh modes. For vertical surface motion under a vertical force, their Eqs. 7–8 identify the predominant mode by its largest normalized vertical surface amplitude.</p>
 <p><strong>Scholte waves under water</strong> · Cite <strong>Abbas (2026), SRipple v0.5.0</strong>, for the coupled water–solid calculation and sensor-specific mode selection. Cite SRipple for extensions to radial motion, strain, pressure and inline excitation. <a href="https://doi.org/10.1029/2023GL105885">Lellouch et al. (2024), Eq. 1</a> discuss directional factors for Rayleigh waves on land.</p>
-<p><strong>First run</strong> · Choose <strong>Restart Kernel and Run All Cells</strong> for the example. Check the soil, geometry and force in Steps 1–3. To change the plots alone, start at Step 5. Change the visible settings and run the cells below them. After a model change, restart and run all. The notebook can check only edits you have executed.</p>
-<p><a href="README.md">Installation and examples</a> · <a href="NOTEBOOK_FUNCTIONS.md">Function help</a> · <strong>Shift+Tab</strong> inside a function call shows its arguments.</p>
+<p><strong>First run</strong> · Use a kernel with SRipple 0.5.0 and its notebook dependencies installed. You can copy this notebook alone to a writable folder. Choose <strong>Restart Kernel and Run All Cells</strong> for the example. Check the soil, geometry and force in Steps 1–3. To change the plots alone, start at Step 5. Change the visible settings and run the cells below them. After a model change, restart and run all. The notebook can check only edits you have executed.</p>
+<p><a href="../README.md#run-the-example">Installation</a> · <a href="../docs/README.md">Model setup</a> · <a href="../docs/NOTEBOOK_FUNCTIONS.md">Function help</a> · <strong>Shift+Tab</strong> inside a function call shows its arguments.</p>
 <h3>Output and optional checks</h3>
-<p>Use a writable folder or keep the default. PNG is always available. Set SAVE_PDF to True for an additional vector copy of saved figures. Detailed tables are optional.</p>
+<p>By default, results go to <code>outputs</code> in the working directory, or in the project root when running from the source <code>examples</code> folder. Set <code>OUTPUT_FOLDER</code> to choose another location. PNG is always available. Set SAVE_PDF to True for an additional vector copy of saved figures. Detailed tables are optional.</p>
 <details open><summary>Example settings</summary><div class="highlight"><pre><span></span><span class="n">SHOW_OUTPUT_TABLES</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="n">SHOW_DENSITY_PANEL</span> <span class="o">=</span> <span class="kc">True</span>          <span class="c1"># True: five profile panels; False: four.</span>
 <span class="n">SHOW_DISPERSION_IMAGES</span> <span class="o">=</span> <span class="kc">True</span>
@@ -123,15 +123,13 @@ Abbas, Aser (2026). <em>SRipple</em> (Version 0.5.0) [Computer software]. Zenodo
 <span class="n">SAVE_PDF</span> <span class="o">=</span> <span class="kc">False</span>
 </pre></div>
 </details><div class="result"><pre>SRipple 0.5.0   |   PNG 300 dpi</pre></div><h2>1 · Check the soil and water</h2>
-<p><strong>Four example soil profiles are included.</strong> Keep <code>PROFILE_NAME = &quot;custom&quot;</code> to edit the values below. The initial values match <code>water_reversal</code>. To load an example, change only <code>PROFILE_NAME</code> and rerun from Step 1.</p>
-<p>| PROFILE_NAME | Soil model | Water depth |
-|---|---|---|
-| <code>water_reversal</code> | A slower layer between two faster materials | 10 m |
-| <code>dry_reversal</code> | Same solids as <code>water_reversal</code> | Dry |
-| <code>dry_halfspace</code> | Uniform soil with no layer boundaries | Dry |
-| <code>dry_layer</code> | A 10 m layer over a stiffer half-space | Dry |</p>
-<p>A named example replaces <code>LAYERS</code>, <code>HALFSPACE</code> and <code>WATER_DEPTH_M</code> for the calculation. Your damping and source controls still apply. Switch back to <code>&quot;custom&quot;</code> to use your own values. For a dry profile, leave pressure receivers off. <a href="README.md#example-soil-profiles">See all layer properties</a>.</p>
-<p>Use <strong>metres</strong>, <strong>m/s</strong> and <strong>kg/m³</strong>. Enter damping as a <strong>ratio</strong> here, so 0.02 means 2%. The half-space has no thickness. Use an empty LAYERS list for a half-space alone. Set WATER_DEPTH_M to None for a dry surface.</p>
+<p>The starting model has 10 m of water above two soil layers. The first layer is 6 m thick. The second is 8 m thick and has a lower shear-wave velocity. The half-space below them extends to infinite depth.</p>
+<ol>
+<li>Enter the soil layers in <code>LAYERS</code> from top to bottom. Each row gives thickness (m), shear-wave speed <code>vs</code> (m/s), compression-wave speed <code>vp</code> (m/s) and density (kg/m³). The P- and S-wave damping ratios are <code>dp</code> and <code>ds</code>. Enter 0.02 for 2%.</li>
+<li>Enter the deepest material in <code>HALFSPACE</code> and omit thickness. For a uniform half-space, set <code>LAYERS = []</code>.</li>
+<li>For a site on land, set <code>WATER_DEPTH_M = None</code> and leave pressure receivers off in Step 2. For a submerged site, enter the water depth in metres, sound speed in m/s and density in kg/m³.</li>
+</ol>
+<p>Run the cell and check the plotted layer boundaries, speeds and damping before continuing.</p>
 <p><strong>Choose the ratios with DAMPING_MODE.</strong></p>
 <ul>
 <li><strong>per_material</strong> uses each layer’s own dp and ds, including the half-space.</li>
@@ -146,8 +144,6 @@ Abbas, Aser (2026). <em>SRipple</em> (Version 0.5.0) [Computer software]. Zenodo
 </ul>
 <p>Storage speed is the square root of the elastic storage modulus divided by density. To compare laws at the same stiffness and loss, leave the input model unchanged and set <code>CONVERT_TO_MODEL</code> to the desired law. Both complex moduli then match at the reference frequency. <a href="../DAMPING_MODELS.md">Equations and examples</a></p>
 <details open><summary>Example settings</summary><div class="highlight"><pre><span></span><span class="c1"># USER PROFILE INPUTS</span>
-<span class="n">PROFILE_NAME</span> <span class="o">=</span> <span class="s2">"custom"</span>  <span class="c1"># custom, water_reversal, dry_reversal, dry_halfspace, dry_layer</span>
-<span class="c1"># Only "custom" reads the next three settings.</span>
 <span class="n">LAYERS</span> <span class="o">=</span> <span class="p">[</span>
     <span class="nb">dict</span><span class="p">(</span><span class="n">thickness</span><span class="o">=</span><span class="mf">6.</span><span class="p">,</span> <span class="n">vs</span><span class="o">=</span><span class="mf">250.</span><span class="p">,</span> <span class="n">vp</span><span class="o">=</span><span class="mf">1600.</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="mf">1900.</span><span class="p">,</span> <span class="n">dp</span><span class="o">=</span><span class="mf">.005</span><span class="p">,</span> <span class="n">ds</span><span class="o">=</span><span class="mf">.03</span><span class="p">),</span>
     <span class="nb">dict</span><span class="p">(</span><span class="n">thickness</span><span class="o">=</span><span class="mf">8.</span><span class="p">,</span> <span class="n">vs</span><span class="o">=</span><span class="mf">130.</span><span class="p">,</span> <span class="n">vp</span><span class="o">=</span><span class="mf">1520.</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="mf">1700.</span><span class="p">,</span> <span class="n">dp</span><span class="o">=</span><span class="mf">.006</span><span class="p">,</span> <span class="n">ds</span><span class="o">=</span><span class="mf">.04</span><span class="p">),</span>
@@ -155,7 +151,7 @@ Abbas, Aser (2026). <em>SRipple</em> (Version 0.5.0) [Computer software]. Zenodo
 <span class="n">HALFSPACE</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">vs</span><span class="o">=</span><span class="mf">350.</span><span class="p">,</span> <span class="n">vp</span><span class="o">=</span><span class="mf">1750.</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="mf">1950.</span><span class="p">,</span> <span class="n">dp</span><span class="o">=</span><span class="mf">.003</span><span class="p">,</span> <span class="n">ds</span><span class="o">=</span><span class="mf">.015</span><span class="p">)</span>
 <span class="n">WATER_DEPTH_M</span> <span class="o">=</span> <span class="mf">10.</span>                <span class="c1"># None for no water.</span>
 
-<span class="c1"># The remaining controls apply to all profiles. Water properties apply only with water.</span>
+<span class="c1"># Water properties are used only when water is present.</span>
 <span class="n">WATER_SOUND_SPEED_M_S</span> <span class="o">=</span> <span class="mf">1500.</span>
 <span class="n">WATER_DENSITY_KG_M3</span> <span class="o">=</span> <span class="mf">1000.</span>
 <span class="n">DAMPING_MODE</span> <span class="o">=</span> <span class="s2">"per_material"</span>  <span class="c1"># Use each row, or "uniform" to replace dp and ds.</span>
@@ -241,7 +237,7 @@ Each solid layer and the half-space use their own dp and ds. UNIFORM_DAMPING is 
 <span class="n">MODAL_FREQUENCY_STRIDE</span> <span class="o">=</span> <span class="mi">4</span>
 <span class="n">MODAL_MIN_FREQUENCY_HZ</span> <span class="o">=</span> <span class="mf">4.</span>
 </pre></div>
-</details><div class="result"><div style="padding:10px;background:#eaf3fa">Synthetic receiver responses: 48 frequencies solved; 0 reused; 25.58 s</div></div><div class="result"><pre>24 Hz | 96592 intervals | pole_spacing | uz at 68 m | 1 refinements | last change 4.15e-06
+</details><div class="result"><div style="padding:10px;background:#eaf3fa">Synthetic receiver responses: 48 frequencies solved; 0 reused; 17.61 s</div></div><div class="result"><pre>24 Hz | 96592 intervals | pole_spacing | uz at 68 m | 1 refinements | last change 4.15e-06
 24 Hz | 96592 intervals | tail_range | uz at 68 m | 3 refinements | last change 8.14e-05
 24 Hz | 96592 intervals | tail_spacing | uz at 70 m | 1 refinements | last change 3.29e-06</pre></div><h2>5 · Compare arrivals and amplitudes</h2>
 <p>Trace normalization highlights weak arrivals. Global normalization preserves the contrast between channels. The right panel and saved arrays always retain physical units. Change limits here and rerun Steps 5–7 without solving again.</p>

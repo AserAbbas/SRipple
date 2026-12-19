@@ -4,8 +4,6 @@ The independent check below propagates the SH stress-displacement state with
 matrix exponentials from the half-space and from the free surface to the top of
 the buried layer; it does not use library kernels.
 """
-from pathlib import Path
-import sys
 import numpy as np
 import pytest
 from scipy.linalg import expm
@@ -86,8 +84,7 @@ def test_unranked_roots_plot_and_export(tmp_path,monkeypatch):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'examples'))
-    import notebook_helpers as ui
+    from sripple.notebook import helpers as ui
     monkeypatch.setattr(ui,'notice',lambda *args,**kwargs:None)
     r=pm.compute_love_modes(high_loss(),[71.,72.,73.])
     from sripple.plotting import plot_love_modes
@@ -102,8 +99,7 @@ def test_unranked_roots_plot_and_export(tmp_path,monkeypatch):
 
 
 def test_image_marker_caveat_is_documented():
-    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'examples'))
-    import notebook_helpers as ui
-    import simulation_helpers as sim
+    from sripple.notebook import helpers as ui
+    from sripple.notebook import simulation as sim
     for function in (ui.dispersion_image,sim.plot_dispersion):
         assert '2*pi/L' in function.__doc__ and 'use 2 or more' in function.__doc__
