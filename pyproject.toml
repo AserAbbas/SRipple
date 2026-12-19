@@ -13,6 +13,10 @@ authors = [{name = "Aser Abbas"}]
 requires-python = ">=3.9"
 dependencies = ["numpy>=1.22", "scipy>=1.8"]
 
+[project.urls]
+Repository = "https://github.com/AserAbbas/sripple"
+DOI = "https://doi.org/10.5281/zenodo.25410573"
+
 [project.optional-dependencies]
 waveforms = ["obspy>=1.4"]
 test = ["pytest", "disba", "matplotlib", "ipython"]

@@ -52,7 +52,7 @@ If you share the software, preserve the applicable notices and follow the GPL re
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.5.0) [Computer software].
+> Abbas, Aser (2026). *SRipple* (Version 0.5.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25410573](https://doi.org/10.5281/zenodo.25410573)
 
 [CITATION.cff](CITATION.cff) · [BibTeX](CITATION.bib). 
 

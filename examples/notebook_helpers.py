@@ -917,7 +917,7 @@ def mode_citation(profile,source_direction,sensor=None):
         Citation guidance for the selected source and receiver.
     """
     from sripple import __version__
-    software = f'Abbas, Aser (2026). SRipple (Version {__version__}) [Computer software].'
+    software = f'Abbas, Aser (2026). SRipple (Version {__version__}) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25410573'
     vertical = ('Bhaumik and Cox (2026), Eqs. 7–8, https://arxiv.org/abs/2611.19591'
                 ' for the predominant vertical Rayleigh mode under a vertical force.')
     if profile.water is not None:

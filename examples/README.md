@@ -25,6 +25,6 @@ To edit a named model, set `PROFILE_NAME = "custom"` and enter its rows in `LAYE
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.5.0) [Computer software].
+> Abbas, Aser (2026). *SRipple* (Version 0.5.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25410573](https://doi.org/10.5281/zenodo.25410573)
 
 Please also cite the [methods you use](../METHODS.md). [Citation file](../CITATION.cff) · [BibTeX](../CITATION.bib) · [GNU GPL version 3 or later](../LICENSE.txt)

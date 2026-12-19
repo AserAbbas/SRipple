@@ -88,14 +88,18 @@ def test_mode_credits_distinguish_land_water_and_sensors():
     import json
     from pathlib import Path
     dry, wet = model(), model(depth=10.)
+    doi_url = "https://doi.org/10.5281/zenodo.25410573"
+    assert doi_url in ui.mode_citation(dry, 'vertical', 'uz')
     assert "Bhaumik and Cox" in ui.mode_citation(dry, 'vertical', 'uz')
     assert "Bhaumik" not in ui.mode_citation(dry, 'vertical', 'ux')
     assert "Bhaumik" not in ui.mode_citation(dry, 'radial', 'uz')
     for source in ('vertical','radial'):
         msg = ui.mode_citation(wet, source, 'uz')
+        assert doi_url in msg
         assert "Scholte" in msg and "Abbas" in msg and "Bhaumik" not in msg
     for name in ('synthetic_simulation',):
         book = json.loads((Path(ui.__file__).parent / (name+'.ipynb')).read_text(encoding='utf8'))
         s = ''.join(book['cells'][0]['source'])
+        assert doi_url in s
         assert 'Bhaumik and Cox' in s.split('**Rayleigh waves on land**')[1].splitlines()[0]
         assert 'Abbas (2026), SRipple' in s.split('**Scholte waves under water**')[1].splitlines()[0]

@@ -1,6 +1,10 @@
 # SRipple method references
 
-Cite **Abbas, Aser (2026). SRipple (Version 0.5.0) [Computer software]** for this implementation. Include the references relevant to your analysis. The equation numbers below refer to the linked works. The code comments identify where SRipple changes a convention or implements a separate numerical step.
+Please cite this implementation as follows.
+
+> Abbas, Aser (2026). *SRipple* (Version 0.5.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25410573](https://doi.org/10.5281/zenodo.25410573)
+
+Include the references relevant to your analysis. The equation numbers below refer to the linked works. The code comments identify where SRipple changes a convention or implements a separate numerical step.
 
 **Rayleigh waves on land** · Cite [Bhaumik and Cox (2026), Eqs. 7–8](https://arxiv.org/abs/2611.19591) for selecting the predominant Rayleigh mode from vertical surface motion under a vertical force.
 
