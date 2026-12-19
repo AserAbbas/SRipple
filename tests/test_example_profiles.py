@@ -1,5 +1,7 @@
 """Check the actual editable inputs, including the four original test geometries."""
 import json
+import subprocess
+import sys
 from pathlib import Path
 import matplotlib.pyplot as plt
 import pytest
@@ -49,3 +51,54 @@ def test_only_one_example_and_no_path_injection():
     source = (EXAMPLES/"synthetic_simulation.ipynb").read_text(encoding="utf8")
     assert "from sripple.notebook import" in source and "sys.path" not in source
     assert "PROFILE_NAME" not in source
+
+
+@pytest.mark.parametrize("case", ["root", "examples", "missing", "partial", "installed", "failed"])
+def test_notebook_package_discovery(tmp_path, case):
+    # Run the actual notebook loader with site packages disabled so the
+    # development installation cannot make a broken fallback appear to work.
+    book = json.loads((EXAMPLES / "synthetic_simulation.ipynb").read_text(encoding="utf8"))
+    source = next("".join(c["source"]) for c in book["cells"]
+                  if "def _load_sripple(" in "".join(c["source"]))
+    loader = source.split("\ntry:\n    pm = _load_sripple()", 1)[0]
+    examples = tmp_path / "examples"
+    examples.mkdir()
+    (examples / "synthetic_simulation.ipynb").touch()
+    package = tmp_path / "src" / "sripple"
+    if case != "missing":
+        (package / "notebook").mkdir(parents=True)
+        (package / "notebook" / "steps.py").touch()
+        init = "from . import marker\n"
+        if case == "failed":
+            init += "import missing_sripple_test_dependency\n"
+        (package / "__init__.py").write_text(init, encoding="utf8")
+        (package / "marker.py").touch()
+        if case != "partial":
+            (tmp_path / "pyproject.toml").touch()
+    if case in ("missing", "partial", "failed"):
+        missing = "missing_sripple_test_dependency" if case == "failed" else "sripple"
+        probe = f'''
+try:
+    _load_sripple()
+except ModuleNotFoundError as exc:
+    assert exc.name == {missing!r}
+    assert "sripple" not in sys.modules and "sripple.marker" not in sys.modules
+else:
+    raise AssertionError("Incomplete or broken source tree accepted")
+'''
+    elif case == "installed":
+        probe = '''
+import types
+installed = sys.modules["sripple"] = types.ModuleType("sripple")
+assert _load_sripple() is installed
+'''
+    else:
+        probe = f'''
+package = _load_sripple()
+assert Path(package.__file__).parent == Path({str(package)!r})
+assert package.marker is sys.modules["sripple.marker"]
+assert _load_sripple() is package
+'''
+    code = loader + "\nbefore = list(sys.path)\n" + probe + "\nassert sys.path == before"
+    subprocess.run([sys.executable, "-I", "-S", "-c", code],
+                   cwd=tmp_path if case == "root" else examples, check=True)

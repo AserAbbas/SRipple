@@ -2,7 +2,7 @@
 
 [Open the notebook](../examples/synthetic_simulation.ipynb) · [Preview the results](Preview.html) · [Installation](../README.md#run-the-example)
 
-Install SRipple with its notebook dependencies. The notebook can then run from a writable folder on its own. Start with **Restart Kernel and Run All Cells**. Review the profile, geometry and source before interpreting the traces and dispersion image.
+With the notebook dependencies available, open the example in the extracted archive. If SRipple is absent from the kernel, the example loads the adjacent project’s `src/sripple` package. To run a copy of the notebook on its own, install SRipple 0.5.0 with the notebook extra first. Start with **Restart Kernel and Run All Cells**. Review the profile, geometry and source before interpreting the traces and dispersion image.
 
 [Input and output controls](NOTEBOOK_FUNCTIONS.md) · [Simulation notes](SIMULATION_NOTES.md) · [Export waveforms](../WAVEFORM_EXPORT.md)
 

@@ -8,7 +8,15 @@ In Step 1, edit the layers, half-space and water depth directly. Set `WATER_DEPT
 
 ## Run the example
 
-Extract the source archive. Open a terminal in the folder containing `pyproject.toml`. In a fresh Python environment, run
+### Open the complete ZIP
+
+Extract the entire archive. If you already have the notebook dependencies, open `examples/synthetic_simulation.ipynb` in JupyterLab and run it. Keep `examples` and `src` in the same project folder. The notebook uses an installed SRipple first. If there is no installation, it loads the package from `src/sripple` when the kernel starts in `examples` or the project root. It does not install anything or change your Python search path.
+
+The default run needs Python 3.9 or newer, NumPy 1.22 or newer, SciPy 1.8 or newer, Matplotlib and a Jupyter Python kernel. For a new environment, a copied notebook or the optional features, use the installation below.
+
+### Install SRipple or run a separate copy
+
+In a fresh Python environment, open a terminal in the extracted folder containing `pyproject.toml` and run
 
 ```sh
 python -m pip install ".[notebook]"
@@ -31,7 +39,7 @@ python -c "import sys, pathlib; p = pathlib.Path('synthetic_simulation.ipynb'); 
 
 ### If Jupyter says it cannot find SRipple
 
-Each notebook uses a Python environment called a kernel. If the terminal prints `0.5.0` but the notebook reports `Missing sripple` or `No module named 'sripple'`, stop the run. Errors about `sim` or `state` in later cells can follow from the failed import.
+Each notebook runs in a Python environment called a kernel. If you are using the ZIP without installing SRipple, first check that you extracted the entire folder and started the notebook in `examples`. A missing dependency such as SciPy requires the installation step above. If you have an older SRipple installed, switch to a kernel with 0.5.0 or one with the dependencies alone. If the terminal prints `0.5.0` but the notebook reports `This kernel cannot find SRipple` or `No module named 'sripple'`, stop the run. Errors about `sim` or `state` in later cells can follow from the failed import.
 
 In the same terminal environment where the version check succeeded, run this command to make the environment available in Jupyter.
 
