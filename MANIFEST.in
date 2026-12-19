@@ -1,0 +1,7 @@
+include LICENSE.txt README.md CITATION.cff CITATION.bib METHODS.md DAMPING_MODELS.md RADIAL_SOURCE.md WAVEFORM_EXPORT.md
+include examples/synthetic_simulation.ipynb examples/README.md examples/NOTEBOOK_FUNCTIONS.md examples/LOVE_AND_TRANSVERSE.md examples/SIMULATION_NOTES.md examples/Preview.html
+include examples/notebook_helpers.py examples/notebook_session.py examples/notebook_steps.py examples/simulation_helpers.py
+include verification/damping_models.png verification/damping_models.csv verification/compare_material_laws.py verification/check_notebooks.py verification/python_reference/synthetic_simulation.npz
+recursive-include verification/waveform_examples *
+recursive-include tests *.py
+global-exclude __pycache__ *.py[cod]

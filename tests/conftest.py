@@ -1,0 +1,6 @@
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+
+# Tests render figures off screen, including when run in isolation on Windows.
+import matplotlib
+matplotlib.use("Agg")

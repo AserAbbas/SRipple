@@ -1,0 +1,2188 @@
+{
+  "version": "0.5.0",
+  "profile": {
+    "layers": [
+      {
+        "thickness": 6.0,
+        "vs": 250.0,
+        "vp": 1600.0,
+        "density": 1900.0,
+        "dp": 0.005,
+        "ds": 0.03
+      },
+      {
+        "thickness": 8.0,
+        "vs": 130.0,
+        "vp": 1520.0,
+        "density": 1700.0,
+        "dp": 0.006,
+        "ds": 0.04
+      }
+    ],
+    "halfspace": {
+      "vs": 350.0,
+      "vp": 1750.0,
+      "density": 1950.0,
+      "dp": 0.003,
+      "ds": 0.015
+    },
+    "water": {
+      "depth": 10.0,
+      "sound_speed": 1500.0,
+      "density": 1000.0
+    },
+    "damping_model": "kjartansson",
+    "reference_frequency_hz": 20.0
+  },
+  "source_x_m": 0.0,
+  "source_direction": "vertical",
+  "source": {
+    "omitted_peak_fraction": 0.0021539689869089665,
+    "bandwidth_warning": null,
+    "record_duration_s": 2.0,
+    "sample_interval_s": 0.005,
+    "frequency_step_hz": 0.5,
+    "nyquist_hz": 100.0,
+    "max_simulation_frequency_hz": 24.0,
+    "peak_force_N": 1.0,
+    "source_kind": "ricker",
+    "parameters": {
+      "center_time_s": 0.25,
+      "frequency_hz": 8.0
+    },
+    "periodic_source": false,
+    "taper_fraction": 0.0,
+    "amplitude_floor": 0.0,
+    "DC_removed": true,
+    "requested_mean_force_N": -7.228319427435703e-18,
+    "band_energy_fraction_before_peak_renormalization": 0.9999993420680158,
+    "postfilter_peak_gain": 1.000365999219803,
+    "active_frequency_count": 48,
+    "energy_start_s": 0.16,
+    "energy_end_s": 0.34,
+    "edge_peak_fraction": 0.00017569990687905747,
+    "transform_convention": "S(f)=integral F(t) exp(+2 pi i f t) dt; inverse uses exp(-2 pi i f t)"
+  },
+  "receiver_groups": [
+    {
+      "label": "Vertical displacement",
+      "type": "vertical_displacement",
+      "component": "uz",
+      "derivative_order": 0,
+      "unit": "m",
+      "gauge_length_m": null
+    }
+  ],
+  "rtol": 0.0001,
+  "integration_settings": {
+    "scalar_damping_fallback": null,
+    "rtol": 0.0001,
+    "max_refine": 10,
+    "max_samples": 2000000,
+    "max_seconds": null
+  },
+  "integration_checks": [
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 28,
+            "relative_change": 1.7773271278863238e-08,
+            "offset_m": 76.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 1,
+            "relative_change": 0.47877815352104935,
+            "offset_m": 22.0
+          },
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 0.05916211839356544,
+            "offset_m": 20.0
+          },
+          {
+            "observable": "uz",
+            "index": 1,
+            "relative_change": 0.001033109005133772,
+            "offset_m": 22.0
+          },
+          {
+            "observable": "uz",
+            "index": 1,
+            "relative_change": 7.120249287800778e-05,
+            "offset_m": 22.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 27,
+            "relative_change": 0.0005575209880906307,
+            "offset_m": 74.0
+          },
+          {
+            "observable": "uz",
+            "index": 27,
+            "relative_change": 0.00013934352295237238,
+            "offset_m": 74.0
+          },
+          {
+            "observable": "uz",
+            "index": 27,
+            "relative_change": 3.483358955014261e-05,
+            "offset_m": 74.0
+          }
+        ]
+      },
+      "frequency": 0.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 7.120249287800778e-05,
+      "step_change": 3.483358955014261e-05,
+      "k_max": 3.4000000000000004,
+      "n_k": 63174,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 2.4058491260221042e-08,
+            "offset_m": 78.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 0.022428179541175014,
+            "offset_m": 20.0
+          },
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 0.0012477264159829857,
+            "offset_m": 20.0
+          },
+          {
+            "observable": "uz",
+            "index": 1,
+            "relative_change": 0.00017607482058906704,
+            "offset_m": 22.0
+          },
+          {
+            "observable": "uz",
+            "index": 1,
+            "relative_change": 3.739178807718382e-05,
+            "offset_m": 22.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 0.00018192538996466095,
+            "offset_m": 78.0
+          },
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 4.5466571236938646e-05,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 1.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 3.739178807718382e-05,
+      "step_change": 4.5466571236938646e-05,
+      "k_max": 5.332556256854037,
+      "n_k": 50240,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 26,
+            "relative_change": 1.4609218259284429e-08,
+            "offset_m": 72.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 0.001726099675461005,
+            "offset_m": 20.0
+          },
+          {
+            "observable": "uz",
+            "index": 2,
+            "relative_change": 0.0003267359905471978,
+            "offset_m": 24.0
+          },
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 7.117471705379134e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.9900013163495523e-05,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 1.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 7.117471705379134e-05,
+      "step_change": 2.9900013163495523e-05,
+      "k_max": 4.191270546232623,
+      "n_k": 43808,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 3.262878115979472e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 0.0003051368324363122,
+            "offset_m": 20.0
+          },
+          {
+            "observable": "uz",
+            "index": 1,
+            "relative_change": 0.0001666274038783121,
+            "offset_m": 22.0
+          },
+          {
+            "observable": "uz",
+            "index": 1,
+            "relative_change": 4.586061399180798e-05,
+            "offset_m": 22.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 6.1863288388772485e-06,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 2.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 4.586061399180798e-05,
+      "step_change": 6.1863288388772485e-06,
+      "k_max": 5.547657675082011,
+      "n_k": 45024,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 1.451517864482988e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 0.0003274311154401937,
+            "offset_m": 20.0
+          },
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 7.186315198773586e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 1.1111412711503623e-06,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 2.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 7.186315198773586e-05,
+      "step_change": 1.1111412711503623e-06,
+      "k_max": 3.8307570873583794,
+      "n_k": 43128,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 1.0208388010536361e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 2,
+            "relative_change": 0.0001027168576732959,
+            "offset_m": 24.0
+          },
+          {
+            "observable": "uz",
+            "index": 3,
+            "relative_change": 3.941145581348657e-05,
+            "offset_m": 26.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 4.834234486638702e-07,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 3.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 3.941145581348657e-05,
+      "step_change": 4.834234486638702e-07,
+      "k_max": 4.575660682649909,
+      "n_k": 43736,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 9.222799460681902e-09,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 4.596016135210103e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 28,
+            "relative_change": 1.924587384032785e-07,
+            "offset_m": 76.0
+          }
+        ]
+      },
+      "frequency": 3.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 4.596016135210103e-05,
+      "step_change": 1.924587384032785e-07,
+      "k_max": 3.190440781436049,
+      "n_k": 42168,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 8.557258696933674e-09,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 1,
+            "relative_change": 3.1801680116576205e-05,
+            "offset_m": 22.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 1.1066327735643184e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 4.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 3.1801680116576205e-05,
+      "step_change": 1.1066327735643184e-07,
+      "k_max": 3.6338669371974577,
+      "n_k": 42470,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 7.318742197507298e-09,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 5,
+            "relative_change": 2.8748171318741626e-05,
+            "offset_m": 30.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 1.34428853570321e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 4.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 2.8748171318741626e-05,
+      "step_change": 1.34428853570321e-07,
+      "k_max": 4.075883131529709,
+      "n_k": 42768,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 1.2401284414138294e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 6,
+            "relative_change": 3.577100407099826e-05,
+            "offset_m": 32.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 24,
+            "relative_change": 1.1376752893546094e-07,
+            "offset_m": 68.0
+          }
+        ]
+      },
+      "frequency": 5.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 3.577100407099826e-05,
+      "step_change": 1.1376752893546094e-07,
+      "k_max": 4.516650487661028,
+      "n_k": 43068,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 1.5394903065077633e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 4.525548700682157e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 24,
+            "relative_change": 1.3322216109391634e-07,
+            "offset_m": 68.0
+          }
+        ]
+      },
+      "frequency": 5.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 4.525548700682157e-05,
+      "step_change": 1.3322216109391634e-07,
+      "k_max": 4.956297352787626,
+      "n_k": 43368,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 1.7904075533161362e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 3,
+            "relative_change": 5.578440278277865e-05,
+            "offset_m": 26.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 1.7828744803427002e-07,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 6.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 5.578440278277865e-05,
+      "step_change": 1.7828744803427002e-07,
+      "k_max": 5.394928360731289,
+      "n_k": 43664,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.081968415160516e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 2,
+            "relative_change": 6.0575444798540063e-05,
+            "offset_m": 24.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 27,
+            "relative_change": 1.6510061068021008e-07,
+            "offset_m": 74.0
+          }
+        ]
+      },
+      "frequency": 6.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 6.0575444798540063e-05,
+      "step_change": 1.6510061068021008e-07,
+      "k_max": 5.832630436172865,
+      "n_k": 43964,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.7465135966767283e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 6.988422581017524e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 28,
+            "relative_change": 1.6938275279488185e-07,
+            "offset_m": 76.0
+          }
+        ]
+      },
+      "frequency": 7.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 6.988422581017524e-05,
+      "step_change": 1.6938275279488185e-07,
+      "k_max": 6.26947693050049,
+      "n_k": 44262,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.8353910878427887e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 5,
+            "relative_change": 5.460355731292095e-05,
+            "offset_m": 30.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 27,
+            "relative_change": 1.9364792620651686e-07,
+            "offset_m": 74.0
+          }
+        ]
+      },
+      "frequency": 7.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 5.460355731292095e-05,
+      "step_change": 1.9364792620651686e-07,
+      "k_max": 6.705530563589049,
+      "n_k": 44556,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 3.59456249115415e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 8,
+            "relative_change": 4.527650556894827e-05,
+            "offset_m": 36.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.232708353811337e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 8.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 4.527650556894827e-05,
+      "step_change": 2.232708353811337e-07,
+      "k_max": 7.140845573386047,
+      "n_k": 44852,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 4.0602684259715735e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 3,
+            "relative_change": 7.101823748849986e-05,
+            "offset_m": 26.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 2.351483477381477e-07,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 8.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 7.101823748849986e-05,
+      "step_change": 2.351483477381477e-07,
+      "k_max": 7.575469323091306,
+      "n_k": 45148,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 4.8228639364733474e-08,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 6.867180418176357e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 28,
+            "relative_change": 2.2070772470806438e-07,
+            "offset_m": 76.0
+          }
+        ]
+      },
+      "frequency": 9.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 6.867180418176357e-05,
+      "step_change": 2.2070772470806438e-07,
+      "k_max": 8.009443526809372,
+      "n_k": 45440,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 5.0325793264741326e-08,
+            "offset_m": 78.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 3,
+            "relative_change": 6.321278851673412e-05,
+            "offset_m": 26.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.608823386843322e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 9.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 6.321278851673412e-05,
+      "step_change": 2.608823386843322e-07,
+      "k_max": 8.442805200502395,
+      "n_k": 45736,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 28,
+            "relative_change": 5.762485717776472e-08,
+            "offset_m": 76.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 8.89269594413733e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 27,
+            "relative_change": 2.605178990300671e-07,
+            "offset_m": 74.0
+          }
+        ]
+      },
+      "frequency": 10.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 8.89269594413733e-05,
+      "step_change": 2.605178990300671e-07,
+      "k_max": 8.875587411084565,
+      "n_k": 46028,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 28,
+            "relative_change": 7.564409935229309e-08,
+            "offset_m": 76.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 5.2874333533532975e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 1.7510709769176563e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 10.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 5.2874333533532975e-05,
+      "step_change": 1.7510709769176563e-07,
+      "k_max": 9.307819874492486,
+      "n_k": 46324,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 27,
+            "relative_change": 8.396576266063416e-08,
+            "offset_m": 74.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 3,
+            "relative_change": 6.871760606091695e-05,
+            "offset_m": 26.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.867257946536666e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 11.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 6.871760606091695e-05,
+      "step_change": 2.867257946536666e-07,
+      "k_max": 9.739529438943611,
+      "n_k": 46616,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 27,
+            "relative_change": 8.198720950363458e-08,
+            "offset_m": 74.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 11,
+            "relative_change": 6.584163532421141e-05,
+            "offset_m": 42.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 26,
+            "relative_change": 3.1011532338554664e-07,
+            "offset_m": 72.0
+          }
+        ]
+      },
+      "frequency": 11.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 6.584163532421141e-05,
+      "step_change": 3.1011532338554664e-07,
+      "k_max": 10.17074047965518,
+      "n_k": 46908,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 27,
+            "relative_change": 1.011549846606599e-07,
+            "offset_m": 74.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 8.631552689686318e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 3.3817758036609324e-07,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 12.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 8.631552689686318e-05,
+      "step_change": 3.3817758036609324e-07,
+      "k_max": 10.601475224399366,
+      "n_k": 47200,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 1.413742882159313e-07,
+            "offset_m": 78.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 9.743249522606217e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 3.684483129440171e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 12.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 9.743249522606217e-05,
+      "step_change": 3.684483129440171e-07,
+      "k_max": 11.031754024397534,
+      "n_k": 47492,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 1.6363643984565424e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 7.076012068672077e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 3.620200719345656e-07,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 13.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 7.076012068672077e-05,
+      "step_change": 3.620200719345656e-07,
+      "k_max": 11.461595581555148,
+      "n_k": 47784,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 1.7357841091344877e-07,
+            "offset_m": 78.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 0.00011028575579284227,
+            "offset_m": 20.0
+          },
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 3.74495209943315e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 28,
+            "relative_change": 4.3577640167544776e-07,
+            "offset_m": 76.0
+          }
+        ]
+      },
+      "frequency": 13.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 3.74495209943315e-05,
+      "step_change": 4.3577640167544776e-07,
+      "k_max": 19.81836190080962,
+      "n_k": 56152,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.1434732567243756e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 2,
+            "relative_change": 9.870908614978215e-05,
+            "offset_m": 24.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 6.033619347040382e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 14.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 9.870908614978215e-05,
+      "step_change": 6.033619347040382e-07,
+      "k_max": 12.320034651884576,
+      "n_k": 48368,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 3.9951131949684785e-07,
+            "offset_m": 78.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 14,
+            "relative_change": 0.00014910780802710494,
+            "offset_m": 48.0
+          },
+          {
+            "observable": "uz",
+            "index": 15,
+            "relative_change": 4.049832267378905e-05,
+            "offset_m": 50.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 28,
+            "relative_change": 8.742215205809408e-07,
+            "offset_m": 76.0
+          }
+        ]
+      },
+      "frequency": 14.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 4.049832267378905e-05,
+      "step_change": 8.742215205809408e-07,
+      "k_max": 21.247771520663974,
+      "n_k": 57320,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 5.425938625822682e-06,
+            "offset_m": 78.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 0.0006665268550740033,
+            "offset_m": 78.0
+          },
+          {
+            "observable": "uz",
+            "index": 28,
+            "relative_change": 0.00040156493914744284,
+            "offset_m": 76.0
+          },
+          {
+            "observable": "uz",
+            "index": 18,
+            "relative_change": 2.0396600491014927e-05,
+            "offset_m": 56.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 5.912603278925584e-06,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 15.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 2.0396600491014927e-05,
+      "step_change": 5.912603278925584e-06,
+      "k_max": 39.530747055206064,
+      "n_k": 75792,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 5.547937999534486e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 18,
+            "relative_change": 0.00013357028885148837,
+            "offset_m": 56.0
+          },
+          {
+            "observable": "uz",
+            "index": 20,
+            "relative_change": 5.056592914423341e-05,
+            "offset_m": 60.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 7.578151301581205e-07,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 15.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 5.056592914423341e-05,
+      "step_change": 7.578151301581205e-07,
+      "k_max": 22.674676339340742,
+      "n_k": 58480,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.890122718451519e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 20,
+            "relative_change": 9.546928038226049e-05,
+            "offset_m": 60.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.7006120623018354e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 16.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 9.546928038226049e-05,
+      "step_change": 2.890122718451519e-07,
+      "k_max": 14.032345263107885,
+      "n_k": 49532,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.2901622239268302e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 19,
+            "relative_change": 7.114346896538582e-05,
+            "offset_m": 58.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 5.234975975739116e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 16.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 7.114346896538582e-05,
+      "step_change": 5.234975975739116e-07,
+      "k_max": 14.459545299382278,
+      "n_k": 49820,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.414967033952652e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 8,
+            "relative_change": 8.764900865699091e-05,
+            "offset_m": 36.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 20,
+            "relative_change": 2.973291837884944e-07,
+            "offset_m": 60.0
+          }
+        ]
+      },
+      "frequency": 17.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 8.764900865699091e-05,
+      "step_change": 2.973291837884944e-07,
+      "k_max": 14.886416458561401,
+      "n_k": 50112,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.652596648436871e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 8,
+            "relative_change": 6.536229455032838e-05,
+            "offset_m": 36.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 3.7473800843484645e-07,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 17.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 6.536229455032838e-05,
+      "step_change": 3.7473800843484645e-07,
+      "k_max": 15.312968658492068,
+      "n_k": 50400,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.6774683574096717e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 19,
+            "relative_change": 7.350997393762496e-05,
+            "offset_m": 58.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 4.1005478242350825e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 18.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 7.350997393762496e-05,
+      "step_change": 4.1005478242350825e-07,
+      "k_max": 15.739211243054495,
+      "n_k": 50688,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 21,
+            "relative_change": 2.5471275520743437e-07,
+            "offset_m": 62.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 20,
+            "relative_change": 7.990552653811942e-05,
+            "offset_m": 60.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 3.3463866501150076e-07,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 18.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 7.990552653811942e-05,
+      "step_change": 3.3463866501150076e-07,
+      "k_max": 16.16515303040669,
+      "n_k": 50980,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.383617777918795e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 9,
+            "relative_change": 8.824720908852377e-05,
+            "offset_m": 38.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 3.6241791386204003e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 19.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 8.824720908852377e-05,
+      "step_change": 3.6241791386204003e-07,
+      "k_max": 16.590802355978568,
+      "n_k": 51268,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.441720164108878e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 2,
+            "relative_change": 6.452873513626874e-05,
+            "offset_m": 24.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 29,
+            "relative_change": 3.0712244507929884e-07,
+            "offset_m": 78.0
+          }
+        ]
+      },
+      "frequency": 19.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 6.452873513626874e-05,
+      "step_change": 3.0712244507929884e-07,
+      "k_max": 17.01616711091045,
+      "n_k": 51556,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 2.5647549306841394e-07,
+            "offset_m": 80.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 19,
+            "relative_change": 7.021061389250777e-05,
+            "offset_m": 58.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 21,
+            "relative_change": 3.458435327615041e-07,
+            "offset_m": 62.0
+          }
+        ]
+      },
+      "frequency": 20.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 7.021061389250777e-05,
+      "step_change": 3.458435327615041e-07,
+      "k_max": 17.441254776522992,
+      "n_k": 51844,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 21,
+            "relative_change": 2.7596383417600977e-07,
+            "offset_m": 62.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 22,
+            "relative_change": 8.316133418656012e-05,
+            "offset_m": 64.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 3.7312503226032137e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 20.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 8.316133418656012e-05,
+      "step_change": 3.7312503226032137e-07,
+      "k_max": 17.866072455317553,
+      "n_k": 52136,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 22,
+            "relative_change": 3.7890539136427515e-07,
+            "offset_m": 64.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 0.00010388417691198194,
+            "offset_m": 20.0
+          },
+          {
+            "observable": "uz",
+            "index": 2,
+            "relative_change": 3.313733390793486e-05,
+            "offset_m": 24.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 25,
+            "relative_change": 3.387094117980158e-07,
+            "offset_m": 70.0
+          }
+        ]
+      },
+      "frequency": 21.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 3.313733390793486e-05,
+      "step_change": 3.7890539136427515e-07,
+      "k_max": 30.484378164887055,
+      "n_k": 64848,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 22,
+            "relative_change": 4.73075639811813e-07,
+            "offset_m": 64.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 12,
+            "relative_change": 6.236246820533805e-05,
+            "offset_m": 44.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 30,
+            "relative_change": 3.5681487414423587e-07,
+            "offset_m": 80.0
+          }
+        ]
+      },
+      "frequency": 21.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 6.236246820533805e-05,
+      "step_change": 4.73075639811813e-07,
+      "k_max": 18.714924533418,
+      "n_k": 52712,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 23,
+            "relative_change": 5.433797799456291e-07,
+            "offset_m": 66.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 4,
+            "relative_change": 0.00010969893597983516,
+            "offset_m": 28.0
+          },
+          {
+            "observable": "uz",
+            "index": 0,
+            "relative_change": 3.67968070816391e-05,
+            "offset_m": 20.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 22,
+            "relative_change": 4.3007619448214e-07,
+            "offset_m": 64.0
+          }
+        ]
+      },
+      "frequency": 22.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 3.67968070816391e-05,
+      "step_change": 5.433797799456291e-07,
+      "k_max": 31.89828580358043,
+      "n_k": 66000,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 23,
+            "relative_change": 5.231383703229435e-07,
+            "offset_m": 66.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 22,
+            "relative_change": 0.00012230130555929838,
+            "offset_m": 64.0
+          },
+          {
+            "observable": "uz",
+            "index": 5,
+            "relative_change": 3.7407921270863005e-05,
+            "offset_m": 30.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 22,
+            "relative_change": 5.238181392576746e-07,
+            "offset_m": 64.0
+          }
+        ]
+      },
+      "frequency": 22.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 3.7407921270863005e-05,
+      "step_change": 5.238181392576746e-07,
+      "k_max": 32.6046226443868,
+      "n_k": 66576,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 24,
+            "relative_change": 6.132328637542702e-07,
+            "offset_m": 68.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 4,
+            "relative_change": 0.00011806659166380209,
+            "offset_m": 28.0
+          },
+          {
+            "observable": "uz",
+            "index": 5,
+            "relative_change": 4.530059404097074e-05,
+            "offset_m": 30.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 26,
+            "relative_change": 6.09449636554633e-07,
+            "offset_m": 72.0
+          }
+        ]
+      },
+      "frequency": 23.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 4.530059404097074e-05,
+      "step_change": 6.132328637542702e-07,
+      "k_max": 33.31056070910902,
+      "n_k": 67144,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 24,
+            "relative_change": 1.0776873732814272e-06,
+            "offset_m": 68.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 23,
+            "relative_change": 0.0002368864747634148,
+            "offset_m": 66.0
+          },
+          {
+            "observable": "uz",
+            "index": 24,
+            "relative_change": 7.710667387464615e-05,
+            "offset_m": 68.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 25,
+            "relative_change": 9.090529884123884e-07,
+            "offset_m": 70.0
+          }
+        ]
+      },
+      "frequency": 23.5,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 7.710667387464615e-05,
+      "step_change": 1.0776873732814272e-06,
+      "k_max": 34.016108886039426,
+      "n_k": 67720,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    },
+    {
+      "receiver_floor": 1e-06,
+      "convergence_drivers": {
+        "pole_spacing": [
+          {
+            "observable": "uz",
+            "index": 24,
+            "relative_change": 4.152913723770137e-06,
+            "offset_m": 68.0
+          }
+        ],
+        "tail_range": [
+          {
+            "observable": "uz",
+            "index": 24,
+            "relative_change": 0.0004747713383331671,
+            "offset_m": 68.0
+          },
+          {
+            "observable": "uz",
+            "index": 24,
+            "relative_change": 0.00030503148949532805,
+            "offset_m": 68.0
+          },
+          {
+            "observable": "uz",
+            "index": 24,
+            "relative_change": 8.135219356101448e-05,
+            "offset_m": 68.0
+          }
+        ],
+        "tail_spacing": [
+          {
+            "observable": "uz",
+            "index": 25,
+            "relative_change": 3.2885698430759803e-06,
+            "offset_m": 70.0
+          }
+        ]
+      },
+      "frequency": 24.0,
+      "range_converged": true,
+      "step_converged": true,
+      "range_change": 8.135219356101448e-05,
+      "step_change": 4.152913723770137e-06,
+      "k_max": 62.49829622481893,
+      "n_k": 96592,
+      "components": [
+        "uz"
+      ],
+      "method": "existing vertical integrator"
+    }
+  ],
+  "elapsed_seconds": 24.343000000000757,
+  "solved_frequencies": 48,
+  "reused_frequencies": 0,
+  "tighter_check": null,
+  "physics": "Vertical point force; radial outward; source and receivers at seabed/free surface",
+  "transfer_definition": "Base mechanical component per unit selected-direction force; temporal derivative applied in group spectra and traces",
+  "array_sha256": {
+    "time_s": "4b4830d62a71e818a4e5aecabd13f5a3b218cdefb63bc93fb6eba83785cdcb3c",
+    "source_requested_force_N": "7d2b38d3c1b02cfe56601747e97e39c8d337526d64feaf67b660e77f38bd5995",
+    "source_used_force_N": "2d65b49e2afea41eb3a6727e81d76b4cd5b3f658dfbb91d9c141a6012ebf250f",
+    "source_frequency_hz": "ef4d28ce18c631a76ac467d1347e97c4560a0c3bf1540a82eb2bda64c01f9c31",
+    "source_spectrum_Ns": "6462dd72fececcd554ddeb61ff1722a3648d2aa540ba40da6db98d29fc145d00",
+    "source_active": "c41ec49beee7f042d13641263bbe04287e3a2dd841975c938c1e477c5f28cd13",
+    "response_frequency_hz": "3b06bbb6620f366a5e53886a3d20b05d9c97d21f94e99c17d471daf1f94898ae",
+    "group_0_x_m": "8a4d04955e93992dbb63c4704aa750bc0e95e5c6f4f68ecf7210d78a83fe0354",
+    "group_0_offset_m": "8a4d04955e93992dbb63c4704aa750bc0e95e5c6f4f68ecf7210d78a83fe0354",
+    "group_0_transfer": "bdadaa8602fabbcee3803dc10b60483ee743142b6732cdab74dbb9529602936a",
+    "group_0_spectra": "eb9d57331cc41bd92f6a7297539da7c70dba27bd992399ec26ea0b882122a1c8",
+    "group_0_traces": "7a6b5f9ced11d988c7a56e66245081b200c88501be996e8c25ccb4740da2512c"
+  }
+}

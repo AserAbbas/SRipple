@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sripple"
+version = "0.5.0"
+description = "Seismic wave modelling in layered elastic and viscoelastic media, including Scholte, Rayleigh and Love waves"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE.txt"]
+authors = [{name = "Aser Abbas"}]
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.22", "scipy>=1.8"]
+
+[project.optional-dependencies]
+waveforms = ["obspy>=1.4"]
+test = ["pytest", "disba", "matplotlib", "ipython"]
+notebook = ["matplotlib", "ipython", "jupyterlab", "ipykernel", "disba", "obspy>=1.4"]
+plot = ["matplotlib"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.data-files]
+"share/sripple" = ["README.md", "LICENSE.txt", "CITATION.bib", "CITATION.cff", "WAVEFORM_EXPORT.md", "METHODS.md", "RADIAL_SOURCE.md", "DAMPING_MODELS.md"]
+"share/sripple/examples" = ["examples/synthetic_simulation.ipynb", "examples/notebook_helpers.py", "examples/simulation_helpers.py", "examples/notebook_session.py", "examples/notebook_steps.py", "examples/README.md", "examples/NOTEBOOK_FUNCTIONS.md", "examples/LOVE_AND_TRANSVERSE.md", "examples/SIMULATION_NOTES.md", "examples/Preview.html"]
+"share/sripple/verification/waveform_examples" = ["verification/waveform_examples/*"]
+"share/sripple/verification" = ["verification/compare_material_laws.py", "verification/damping_models.png", "verification/damping_models.csv", "verification/check_notebooks.py"]
+"share/sripple/verification/python_reference" = ["verification/python_reference/synthetic_simulation.npz"]
+
+[tool.pytest.ini_options]
+markers = ["slow: synthetic-wavefield tests (about 1 min)"]

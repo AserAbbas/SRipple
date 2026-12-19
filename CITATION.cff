@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use SRipple in your research, teaching, or professional consulting, please cite the version you used."
+license: GPL-3.0-or-later
+title: "SRipple"
+type: software
+authors:
+  - family-names: Abbas
+    given-names: Aser
+    orcid: "https://orcid.org/0000-0003-1462-8539"
+    affiliation: "University of Rhode Island"
+version: "0.5.0"
+abstract: "Seismic wave modelling in layered elastic and viscoelastic media, including Scholte, Rayleigh and Love waves."
