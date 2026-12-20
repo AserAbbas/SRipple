@@ -7,7 +7,12 @@
 [![PyPI](https://img.shields.io/pypi/v/sripple.svg)](https://pypi.org/project/sripple/)
 [![Python requirement](https://img.shields.io/badge/Python-%3E%3D3.9-blue.svg)](https://pypi.org/project/sripple/)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](https://github.com/AserAbbas/SRipple/blob/main/LICENSE.txt)
+
 [![SRipple distribution](https://github.com/AserAbbas/SRipple/actions/workflows/publish.yml/badge.svg)](https://github.com/AserAbbas/SRipple/actions/workflows/publish.yml)
+[![Tests](https://github.com/AserAbbas/SRipple/actions/workflows/tests.yml/badge.svg)](https://github.com/AserAbbas/SRipple/actions/workflows/tests.yml)
+[![Code quality](https://github.com/AserAbbas/SRipple/actions/workflows/quality.yml/badge.svg)](https://github.com/AserAbbas/SRipple/actions/workflows/quality.yml)
+[![Documentation](https://github.com/AserAbbas/SRipple/actions/workflows/docs.yml/badge.svg)](https://github.com/AserAbbas/SRipple/actions/workflows/docs.yml)
+[![Codecov](https://codecov.io/gh/AserAbbas/SRipple/branch/main/graph/badge.svg)](https://app.codecov.io/gh/AserAbbas/SRipple)
 
 **Version 0.5.0**
 
@@ -97,6 +102,8 @@ python "$check" check-output
 A successful run prints `Synthetic Simulation checks passed.` The output folder contains the executed notebook and `report.json` with the numerical differences.
 
 ### Run the full test suite
+
+[GitHub Actions](https://github.com/AserAbbas/SRipple/actions/workflows/tests.yml) runs the numerical tests on Linux with Python 3.9, 3.12 and 3.13, and on Windows with Python 3.12. The Linux 3.12 run measures line coverage. The [quality check](https://github.com/AserAbbas/SRipple/actions/workflows/quality.yml) checks for syntax errors, invalid comparisons and undefined names. Its summary lists unused imports and variables separately.
 
 From the extracted source folder containing `pyproject.toml`, run
 

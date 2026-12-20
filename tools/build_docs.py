@@ -1,8 +1,8 @@
 """Build the online user guide from the same files shipped with SRipple."""
-from pathlib import Path
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,12 +23,21 @@ def stage(source):
         shutil.copyfile(ROOT / name, source / name)
 
     intro = (ROOT / "docs/PYPI.md").read_text(encoding="utf-8")
-    intro = intro.replace("# SRipple\n", "# ![SRipple](docs/brand/sripple.svg)\n", 1)
+    intro = intro.replace("# SRipple\n", "# ![SRipple](docs/brand/sripple.svg){ width=320 }\n", 1)
     intro = intro.replace(
         "## Install and run the notebook",
         "[Preview the simulation](docs/Preview.html) · "
         "[Set up a model](docs/index.md) · [Methods and references](METHODS.md)\n\n"
         "## Install and run the notebook",
+    )
+    # Hosted readers can download the exact notebook staged alongside this page.
+    setup, remainder = intro.split("In a writable folder,", 1)
+    _, after_launch = remainder.split("Exit Python and start JupyterLab in that folder.", 1)
+    intro = (
+        setup
+        + '<a href="examples/synthetic_simulation.ipynb" download>Download the example notebook</a> '
+        + "and save it in a writable folder. In that folder, start JupyterLab."
+        + after_launch
     )
     (source / "index.md").write_text(intro, encoding="utf-8")
 
