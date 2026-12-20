@@ -35,49 +35,55 @@ to add layers; `LAYERS=[]` means a homogeneous half-space.
 
 | Input | Meaning | Units / choices |
 |---|---|---|
-| thickness | Finite layer thickness; omit for half-space | m, positive |
-| vs, vp | S/P wave speeds | m/s; positive, Vp > sqrt(4/3) Vs |
-| density | Mass density rho | kg/m^3, positive |
-| ds, dp | S/P material damping ratios | Dimensionless; .02 = 2% |
-| water_depth_m | Water depth above seabed | m, positive; None removes water |
-| damping_mode | Damping selection | per_material, uniform, elastic |
-| uniform_damping | Dp = Ds in uniform mode | Dimensionless |
+| `thickness` | Finite layer thickness. Omit for a half-space. | m, positive |
+| `vs`, `vp` | S- and P-wave speeds | m/s, $V_P>\sqrt{4/3}\,V_S>0$ |
+| `density` | Mass density $\rho$ | kg/m³, positive |
+| `ds`, `dp` | S- and P-wave damping ratios | Dimensionless. Enter 0.02 for 2%. |
+| `water_depth_m` | Water depth above the seabed | m, positive. `None` removes water. |
+| `damping_mode` | Damping selection | `per_material`, `uniform`, `elastic` |
+| `uniform_damping` | Common ratio $D_P=D_S$ in uniform mode | Dimensionless |
 
-Explicit dp/ds must lie in [0, .5) and satisfy
-Dp >= (4/3)*(Vs/Vp)^2*Ds for nonnegative bulk-modulus loss. Incompatible inputs
-raise a clear error. Material constructors use a single supplied ratio for both wave types.
-Synthetic simulation requires positive damping in every solid.
-Use uniform damping to override the layer values. Elastic materials are unsuitable for synthetic integration.
-The four/five-panel preview shows damping in percent, while inputs are ratios.
-Depth z=0 is seabed/free surface, positive downward; water lies above it.
+Enter each damping ratio in the range $0\leq D<0.5$. For hysteretic and Kelvin–Voigt damping, nonnegative bulk-modulus loss requires
+
+$$
+D_P\geq\frac{4}{3}\left(\frac{V_S}{V_P}\right)^2D_S.
+$$
+
+For Kjartansson damping, the program checks the complex moduli at each frequency. See [material damping](../DAMPING_MODELS.md#physical-checks). A single supplied material ratio applies to both wave types. Uniform damping overrides layer values. Synthetic time records require positive damping in every solid.
+
+The profile preview shows damping as a percentage. Depth $z=0$ is the seabed or ground surface. Depth increases downward, with any water above the solid.
 
 ## Sensors and geometry
 
-P-SV modal keys: `uz` vertical displacement, `ux` radial horizontal displacement,
-`p` seabed water pressure, `exx` inline strain dux/dx (DAS). Pressure needs water.
-Love uses `ut`, transverse displacement.
+For P–SV motion, `uz` gives vertical displacement, `ux` radial displacement, `p` seabed pressure and `exx` inline strain. Pressure requires water. Along a fixed horizontal axis, point strain is $\varepsilon_{xx}=\partial u_x/\partial x$. For Love waves, `ut` gives transverse displacement.
 
 Simulation groups contain `label`, `type`, `x_m` and optional `gauge_length_m`.
 Add dictionaries for more groups/types.
 
 | Simulation types | Physical unit |
 |---|---|
-| vertical_displacement, radial_displacement, transverse_displacement | m |
-| vertical_velocity, radial_velocity, transverse_velocity | m/s |
-| vertical_acceleration, radial_acceleration, transverse_acceleration | m/s^2 |
-| inline_strain | dimensionless |
-| strain_rate | 1/s |
-| pressure | Pa |
+| `vertical_displacement`, `radial_displacement`, `transverse_displacement` | m |
+| `vertical_velocity`, `radial_velocity`, `transverse_velocity` | m/s |
+| `vertical_acceleration`, `radial_acceleration`, `transverse_acceleration` | m/s² |
+| `inline_strain` | dimensionless |
+| `strain_rate` | s⁻¹ |
+| `pressure` | Pa |
 
-All sources/receivers lie at the seabed/free surface. A transverse force acts in
-+y, perpendicular to the x line, and uses transverse sensors with +y positive
-on both sides. Both vertical and radial (+x) forces use the other sensor types. A radial receiver is positive outward
-on either side. Arbitrary azimuths and buried sources/receivers are not supported.
+All sources and receivers are at the seabed or ground surface. A transverse force acts in the $+y$ direction, perpendicular to the array. Its sensors measure positive motion along $+y$ on both sides. A vertical force or inline force along $+x$ uses the other sensor types. Radial motion is positive away from the source.
 
-`x_m` is signed position, with r=abs(x_m-source_x_m). Receivers/gauges cannot
-touch the point source. None means point strain. A modal gauge applies
-abs(sin(kL/2)/(kL/2)); a synthetic gauge uses
-[ux(r+L/2)-ux(r-L/2)]/L and checks convergence of that difference directly.
+Let $x$ be the signed position in `x_m` and $x_s$ the source position. The receiver offset is $r=\lvert x-x_s\rvert$. A receiver or gauge must stay clear of the source. Set `gauge_length_m` to `None` for point strain.
+
+For a gauge of length $L$ and a mode with wavenumber $k$, the modal strain coefficient is multiplied by
+
+$$
+\left|\frac{\sin(kL/2)}{kL/2}\right|.
+$$
+
+For a synthetic record, SRipple evaluates the outward displacement $u_r$ at both ends and checks convergence of the average strain directly.
+
+$$
+\bar{\varepsilon}_{rr}(r)=\frac{u_r(r+L/2)-u_r(r-L/2)}{L}
+$$
 
 ## Source functions and time records
 
@@ -89,16 +95,9 @@ A custom callable receives a 1D seconds array and returns one finite real,
 dimensionless value per sample. `peak_force` sets the amplitude after DC removal,
 bandlimiting and weak-bin removal. Inspect both requested and used previews.
 
-T/dt must be an even integer. Nyquist=1/(2 dt); the simulation band must lie below
-it. A sinusoid must fit an integer number of cycles in T. Every Fourier record
-repeats after T, even for a pulse. Increase T and inspect late arrivals to assess
-wraparound; do not add a second time delay during synthesis.
+For record length $T$ and sample interval $\Delta t$, the sample count $N=T/\Delta t$ must be an even integer. Keep the simulation band below the Nyquist frequency $f_N=1/(2\Delta t)$. A sinusoid must complete an integer number of cycles in $T$. Even a pulse repeats after $T$ in the Fourier record. Increase $T$ and inspect late arrivals to check for wraparound. Source timing is already included in the spectrum.
 
-`sim.run_simulation` solves only excited frequencies and shares responses across
-groups. Velocity/strain rate and acceleration multiply spectra by (-i omega)
-and (-i omega)^2. Compatible source shapes, amplitudes and derivatives can reuse
-`sim.ResponseCache`. Returned `transfer` is a unit-force base component;
-`spectra` and `traces` include the source and chosen derivative.
+`sim.run_simulation` solves only excited frequencies and shares responses across groups. At angular frequency $\omega$, the spectral multiplier is $-i\omega$ for velocity and strain rate and $(-i\omega)^2$ for acceleration. Compatible source shapes, amplitudes and derivatives can reuse `sim.ResponseCache`. The returned `transfer` is the unit-force response. Both `spectra` and `traces` include the source and chosen derivative.
 
 Synthetic integration requires positive P-wave and S-wave damping in every solid. Specify the ratios for each material or set one uniform ratio in Step 1.
 
@@ -114,9 +113,7 @@ spacing limits the displayed frequency band. `min_aperture_wavelengths=1.0` hide
 picks with less than one wavelength across the array; trial-grid boundary maxima
 are also hidden. Zero disables just the aperture screen. This heuristic is not
 a confidence interval. Raw power/picks, screened picks and the mask are saved.
-With one to two wavelengths across the aperture, the array wavenumber resolution
-(about 2*pi/L) is comparable to the wavenumber itself, so displayed maxima can
-still be biased; use 2 or more when markers will be read as dispersion picks.
+For an array of length $A$, the approximate wavenumber resolution is $\Delta k\approx 2\pi/A$. When the array spans only one or two wavelengths, this is comparable to the wavenumber itself. Peaks can be biased. Use at least two wavelengths across the array when reading markers as dispersion picks.
 
 Exports include executed model/source/sensor settings, units and numerical
 diagnostics. Open NPZ files with `np.load(path, allow_pickle=False)`. Numeric
@@ -125,4 +122,4 @@ archives are reloaded and checked. Hiding tables changes no calculations/exports
 
 ## Waveform files
 
-Section 7 of synthetic_simulation.ipynb accepts WAVEFORM_FORMATS and WAVEFORM_GROUPS. See [waveform export](../WAVEFORM_EXPORT.md) or use help(pm.export_waveforms) for existing simulations.
+Section 7 of `synthetic_simulation.ipynb` accepts `WAVEFORM_FORMATS` and `WAVEFORM_GROUPS`. See [waveform export](../WAVEFORM_EXPORT.md) or use `help(pm.export_waveforms)` for existing simulations.

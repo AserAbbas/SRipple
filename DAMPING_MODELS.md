@@ -2,17 +2,17 @@
 
 Set `DAMPING_MODEL` in the notebook or `damping_model=` in Python. The Python API defaults to `hysteretic`. Synthetic Simulation defaults to `kjartansson` at 20 Hz. The input list is available as `sripple.DAMPING_MODELS`.
 
-| Name | What stays constant | Meaning of Vp and Vs | Role of the reference frequency |
+| Name | What stays constant | Meaning of $V_P$ and $V_S$ | Role of the reference frequency |
 | --- | --- | --- | --- |
 | `hysteretic` | Storage and loss moduli | Storage speeds | None, unless matching models |
-| `kjartansson` | Material Q | Phase speeds at the reference frequency | Fixes the phase speeds |
+| `kjartansson` | Material $Q$ | Phase speeds at the reference frequency | Fixes the phase speeds |
 | `kelvin_voigt` | Elastic stiffness and viscosity | Storage speeds | Fixes the damping ratios |
 
 Storage speed means the square root of the real part of the modulus divided by density. It differs slightly from phase speed in a lossy material. For P waves use the constrained modulus M. For S waves use the shear modulus G. All three models leave water lossless.
 
 ## What happens to 2% damping?
 
-For each material, D is half the ratio of the loss modulus to the storage modulus. The modulus quality factor is Q = 1/(2D). The table shows a material given 2% damping at 20 Hz.
+For each material, $D$ is half the ratio of the loss modulus to the storage modulus. The modulus quality factor is $Q=1/(2D)$. The table shows a material given 2% damping at 20 Hz.
 
 | Model | 10 Hz | 20 Hz | 40 Hz |
 | --- | ---: | ---: | ---: |
@@ -20,7 +20,7 @@ For each material, D is half the ratio of the loss modulus to the storage modulu
 | Kjartansson | 2% | 2% | 2% |
 | Kelvin–Voigt | 1% | 2% | 4% |
 
-The first two rows have the same loss ratio. The Kjartansson model also changes the storage modulus with frequency to satisfy causality. Hysteretic damping omits that change and may produce motion before an arrival in time records. Kelvin–Voigt is causal and gives increasing loss with frequency. Choose the model supported by the measured frequency dependence. An increase in attenuation per metre by itself does not establish that D increases.
+The first two rows have the same loss ratio. The Kjartansson model also changes the storage modulus with frequency to satisfy causality. Hysteretic damping omits that change and may produce motion before an arrival in time records. Kelvin–Voigt is causal and gives increasing loss with frequency. Choose the model supported by the measured frequency dependence. An increase in attenuation per metre by itself does not establish that $D$ increases.
 
 ![Material model comparison for a matched homogeneous solid](verification/damping_models.png)
 
@@ -31,7 +31,7 @@ The figure shows a plane shear wave. [Reproduce the figure](verification/compare
 - Enter dimensionless `dp` and `ds` in Python and Synthetic Simulation. Use 0.02 for 2%.
 - `DAMPING_MODE = "per_material"` reads individual rows. `"uniform"` assigns `UNIFORM_DAMPING` to P and S in every solid, including the half-space. `"elastic"` sets both to zero. These options control the values, while `DAMPING_MODEL` controls their frequency dependence.
 - A single supplied ratio applies to both P and S. An explicit zero overrides scalar damping. Where both are missing, the Python solver argument `damping=` supplies both ratios under the selected law. Scalar and row inputs use identical equations.
-- The input range is 0 ≤ D < 0.5. Time-record integration requires positive damping in every solid. For Kelvin–Voigt, the reference ratio is subject to the input bound. The evaluated ratio at a higher frequency can exceed it. No clipping is applied.
+- The input range is $0\leq D<0.5$. Time-record integration requires positive damping in every solid. For Kelvin–Voigt, the reference ratio is subject to the input bound. The evaluated ratio at a higher frequency can exceed it. No clipping is applied.
 - Specify a positive `reference_frequency_hz` for Kjartansson and Kelvin–Voigt. In the notebook use `REFERENCE_FREQUENCY_HZ`. This setting is independent of the source frequency and the mesh design frequency.
 - When rerunning older inputs, change `frequency_independent` or `current` to `hysteretic`. Change the old `kramers_kronig` alias to `kjartansson`. Only the three names in the table are accepted. Earlier scalar-only calculations used a different complex speed convention. Recompute those results before comparing them with this version.
 
@@ -54,7 +54,7 @@ In Synthetic Simulation, set `DAMPING_MODEL` to the law used for the input value
 
 ## Hysteretic damping
 
-For positive angular frequency ω and the convention exp(−iωt), let C₀ = ρV² denote the storage modulus for P or S. Hysteretic damping uses
+At positive angular frequency $\omega$, SRipple uses the time factor $e^{-i\omega t}$. Let $C_0=\rho V^2$ denote the storage modulus for a P or S wave. The hysteretic model gives
 
 $$
 C^*(\omega)=C_0(1-2iD).
@@ -72,7 +72,7 @@ C^*(\omega)=C_0-i\omega\eta
 =C_0\left(1-2iD_{\mathrm{ref}}\frac{f}{f_{\mathrm{ref}}}\right).
 $$
 
-Viscosity η has units Pa·s. For Vs = 200 m/s, density 1800 kg/m³ and Ds = 0.02 at 20 Hz, G₀ = 72 MPa and shear viscosity is about 22,918 Pa·s. Keep the reference frequency with these ratios. Doubling it while retaining the same D halves the inferred viscosity. To change the reference while preserving viscosity, use `convert_damping_model("kelvin_voigt", new_frequency)`.
+Viscosity $\eta$ has units of Pa·s. Consider $V_S=200$ m/s, density $\rho=1800$ kg/m³ and $D_S=0.02$ at 20 Hz. The shear storage modulus is $G_0=72$ MPa and the shear viscosity is about 22,918 Pa·s. Report the reference frequency with the damping ratio. Doubling that frequency while keeping $D_S$ fixed halves the inferred viscosity. To change the reference frequency while preserving viscosity, use `convert_damping_model("kelvin_voigt", new_frequency)`.
 
 ## Kjartansson constant Q
 
@@ -104,9 +104,9 @@ c(f)=c_{\mathrm{ref}}(f/f_{\mathrm{ref}})^\gamma,
 \alpha(f)=\frac{2\pi f}{c(f)}\tan(\pi\gamma/2),
 $$
 
-where α is in Np/m and a travelling amplitude decays as exp(−αr). For a layered surface wave, its phase speed and attenuation must still be solved from the full layered boundary-value problem. They are not obtained by inserting a material Vs into this body-wave equation.
+where $\alpha$ is in Np/m and a travelling amplitude decays as $e^{-\alpha r}$. For a layered surface wave, its phase speed and attenuation must still be solved from the full layered boundary-value problem. They are not obtained by inserting a material $V_S$ into this body-wave equation.
 
-The cosine normalization ensures that $c(f_{\mathrm{ref}})=c_{\mathrm{ref}}$ even with finite damping. Hysteretic and Kelvin–Voigt damping treat ρv² as the storage modulus. Keeping the same numerical speeds when switching to Kjartansson therefore introduces differences of order D² at the reference frequency.
+The cosine normalization ensures that $c(f_{\mathrm{ref}})=c_{\mathrm{ref}}$ even with finite damping. Hysteretic and Kelvin–Voigt damping treat $\rho V^2$ as the storage modulus. Keeping the same numerical speeds when switching to Kjartansson therefore introduces differences of order $D^2$ at the reference frequency.
 
 ### Causality and Kramers–Kronig relations
 
@@ -117,7 +117,7 @@ $$
 \int_0^\infty \frac{\Omega\,\Im J(\Omega)}{\Omega^2-\omega^2}\,d\Omega.
 $$
 
-The tests evaluate this relation with an independent quadrature after pairing the two sides of the principal-value pole and mapping the infinite interval to (0,1). They also check the published phase-speed and attenuation equations, Rayleigh and SH analytic solutions, frequency-dependent assembly, caches, mode shapes, waveforms and archive round trips.
+The tests evaluate this relation with an independent quadrature after pairing the two sides of the principal-value pole and mapping the infinite interval to $(0,1)$. They also check the published phase-speed and attenuation equations, Rayleigh and SH analytic solutions, frequency-dependent assembly, caches, mode shapes, waveforms and archive round trips.
 
 
 The Kramers–Kronig relations express the link between loss and dispersion in causal response functions. Both Kjartansson and Kelvin–Voigt satisfy causality. They predict different frequency dependences.
@@ -132,6 +132,6 @@ If a different profile still reaches the sample limit, inspect the frequency, da
 
 ## Physical checks
 
-SRipple checks the storage and loss of the bulk modulus $K^*=M_P^*-4\mu^*/3$. Storage must be positive and dissipation nonnegative. For hysteretic or Kelvin–Voigt inputs, this requires Dp ≥ (4/3)(Vs/Vp)² Ds. The Kjartansson check uses resolved moduli at the evaluation frequency. A pair of ratios can be valid over one band and inadmissible over another.
+SRipple checks the storage and loss of the bulk modulus $K^*=M_P^*-4\mu^*/3$. Storage must be positive and dissipation nonnegative. For hysteretic or Kelvin–Voigt inputs, this requires $D_P\geq (4/3)(V_S/V_P)^2D_S$. The Kjartansson check uses resolved moduli at the evaluation frequency. A pair of ratios can be valid over one band and inadmissible over another.
 
 Use `profile.at_frequency(f)` before inspecting a frequency-dependent material with `sripple.profile.complex_moduli`. The returned profile is a single-frequency equivalent. Keep the original profile for all multi-frequency calculations. Check accuracy where high loss, a new mode or closely spaced modes make a branch difficult to resolve. Causality of the constitutive law alone cannot eliminate finite-band or finite-record effects.

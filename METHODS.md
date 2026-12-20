@@ -65,7 +65,7 @@ The image is calculated from the receiver records. A peak shows the speed that b
 Damping affects the response as waves travel through each layer. The [material damping guide](DAMPING_MODELS.md) gives the equations and explains how to compare models at the same reference frequency.
 
 - **Hysteretic damping** keeps the storage and loss moduli constant at positive frequencies. This is the Python API default. Extending this law over the entire spectrum gives a noncausal response.
-- **Kelvin–Voigt** — [Langdon, Elegbe and McAleavey (2015), Eq. 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC4503392/) give the spring and dashpot shear law. SRipple applies the constitutive form to both constrained and shear moduli with the exp(−iωt) sign convention. [Material damping](DAMPING_MODELS.md) derives the viscosity from each reference loss ratio and checks bulk passivity.
+- **Kelvin–Voigt** — [Langdon, Elegbe and McAleavey (2015), Eq. 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC4503392/) give the spring and dashpot shear law. SRipple applies the constitutive form to both constrained and shear moduli with the $e^{-i\omega t}$ sign convention. [Material damping](DAMPING_MODELS.md) derives the viscosity from each reference loss ratio and checks bulk passivity.
 - **Constant Q** — [Kjartansson (1979), *Constant Q-wave propagation and attenuation*](https://doi.org/10.1029/JB084iB09p04737), *Journal of Geophysical Research*, 84, 4737–4748, Eqs. 18 and 21–26. In `profile.py`, this option treats the input speeds as phase speeds at the reference frequency. The Synthetic Simulation notebook uses this model by default with a reference frequency of 20 Hz.
 
 <span id="water-and-sensors"></span>
@@ -95,7 +95,21 @@ An inviscid fluid can slide along the seabed. It transmits normal pressure and c
 
 The theoretical calculation asks which waves can propagate freely in the profile at each frequency. Each mode has its own complex wavenumber. These curves help interpret the dispersion image. The waveform solver can run independently of them.
 
-For the outgoing wave exp(i k x − i ω t), SRipple reports phase velocity ω/Re(k) in m/s and amplitude attenuation Im(k) in Np/m. A positive attenuation α reduces the plane-wave amplitude by exp(−α x). Convert signs before comparing with a paper that uses the opposite time convention.
+For a wave travelling in the positive $x$ direction, SRipple uses the factor $e^{i(kx-\omega t)}$. Write the complex wavenumber as $k=k_r+i\alpha$. Its real part determines phase velocity $c$. Its imaginary part gives the spatial attenuation coefficient $\alpha$.
+
+$$
+c=\frac{\omega}{\operatorname{Re}(k)},
+\qquad
+\alpha=\operatorname{Im}(k).
+$$
+
+Phase velocity is in m/s and attenuation is in Np/m. For a plane wave with $\alpha>0$, the amplitude decreases with distance according to
+
+$$
+A(x)=A(0)e^{-\alpha x}.
+$$
+
+This expression describes material attenuation. A point-source record also includes geometric spreading and interference. Check the sign convention before comparing wavenumbers with a paper that uses the opposite time factor.
 
 - **Thin layers** — [Bhaumik & Cox (2026), *Extracting Damping Ratio and Shear Wave Velocity through Joint Inversion of Rayleigh Wave Attenuation and Phase Velocity Data*](https://arxiv.org/abs/2611.19591), preprint. Equations 1–3 and 5 describe the solid matrices and eigenproblem. Equation 6 relates complex wavenumber to phase velocity and attenuation. The solid discretization and treatment of the half-space also draw on the numerical approach in Mrinal Bhaumik’s [PM_Inv v1.0.0](https://github.com/mrinalbhaumik/Predominant-Mode-Inversion) (2026).
 - **Layered solutions** — [Haskell (1953), *The dispersion of surface waves on multilayered media*](https://doi.org/10.1785/BSSA0430010017), *Bulletin of the Seismological Society of America*, 43, 17–34. Sections 2 and 9 give the P–SV and SH wave solutions. SRipple uses those continuity conditions for the layer boundaries. See [Synthetic waveform generation](#synthetic-waveform-generation) for the impedance recursion. The wave bases, boundary matching and Love-wave root search appear in `continuum.py`, `exact.py` and `love.py`.
@@ -114,7 +128,7 @@ In `tlm.py`, SRipple uses left and right eigenvectors to compute a coefficient f
 
 ### Where the coefficient comes from
 
-At a fixed angular frequency, write the scaled SRipple matrix as $T(k)=A-k^2 B$, with $B=-K_2$. A mode occurs where $T(k_j)$ is singular. For a simple, isolated, nonzero pole, let $r_j$ and $\ell_j$ denote the right and left eigenvectors. Let $f$ represent a unit vertical seabed force and $d_s(k)$ be a row that selects the measured quantity in the scaled variables.
+At a fixed angular frequency, write the scaled SRipple matrix as $T(k)=A-k^2 B$, with $B=-K_2$. A mode occurs where $T(k_j)$ is singular. For a simple, isolated, nonzero pole, let $r_j$ and $\ell_j$ denote the right and left eigenvectors. Let $f$ represent a unit vertical seabed force and let $d_s(k)$ be a row that selects the measured quantity in the scaled variables.
 
 [Beyn (2012), Theorem 2.4, Eqs. 5–6](https://doi.org/10.1016/j.laa.2011.03.030) gives the inverse matrix near a simple pole. Written for arbitrary eigenvector normalization, the residue of the sensor response is
 
@@ -130,22 +144,34 @@ $$
 C_{s,j}=\frac{|d_s(k_j)r_j|\,|\ell_j^H f|}{2|\ell_j^H B r_j|}.
 $$
 
-The superscript H denotes conjugate transpose. The first numerator factor describes the receiver. The second describes how strongly the force excites the mode. The denominator removes the arbitrary scaling of the eigenvectors. [B. Wu et al. (2025), Eqs. 1–2](https://doi.org/10.1093/gji/ggae367) illustrate the cylindrical integral and the source and receiver factors for Rayleigh waves. Applying the general residue formula to SRipple's coupled matrix is the step specific to this implementation.
+The superscript $H$ denotes conjugate transpose. The first numerator factor describes the receiver. The second describes how strongly the force excites the mode. The denominator removes the arbitrary scaling of the eigenvectors. [B. Wu et al. (2025), Eqs. 1–2](https://doi.org/10.1093/gji/ggae367) illustrate the cylindrical integral and the source and receiver factors for Rayleigh waves. Applying the general residue formula to SRipple's coupled matrix is the step specific to this implementation.
 
 ### What each channel means
 
-Define $S_j=|\ell_j^H f|/(2|\ell_j^H B r_j|)$. The components below are seabed entries of SRipple's **scaled** eigenvector. See the `_amplitudes` and `sensor_amplitude` functions in `tlm.py`.
+Define the common source factor for a vertical force as
+
+$$
+S_j=\frac{\lvert\ell_j^H f\rvert}{2\lvert\ell_j^H B r_j\rvert}.
+$$
+
+The components below are seabed entries of SRipple's **scaled** eigenvector. See the `_amplitudes` and `sensor_amplitude` functions in `tlm.py`.
 
 | Channel | Magnitude used to rank modes | Interpretation |
 |---|---|---|
-| uz | $S_j\,\lvert r_z\rvert$ | Vertical displacement of the solid |
-| ux | $S_j\,\lvert k_j\rvert\,\lvert r_x\rvert$ | Radial displacement. The wavenumber restores the relative scaling between displacement components. |
-| p | $S_j\,\lvert r_p\rvert$ | Acoustic pressure on the water side of the seabed. Undefined on dry land. |
-| exx | $\lvert k_j\rvert C_{ux,j}$ | Inline strain for local plane-wave propagation along the gauge |
+| `uz` | $S_j\,\lvert r_z\rvert$ | Vertical displacement of the solid |
+| `ux` | $S_j\,\lvert k_j\rvert\,\lvert r_x\rvert$ | Radial displacement. The wavenumber restores the relative scaling between displacement components. |
+| `p` | $S_j\,\lvert r_p\rvert$ | Acoustic pressure on the water side of the seabed. Undefined on dry land. |
+| `exx` | $\lvert k_j\rvert C_{ux,j}$ | Inline strain for local plane-wave propagation along the gauge |
 
 [Zhu and Popovics (2006), paragraphs 7–12](https://doi.org/10.1029/2006GL026068) compare pressure and particle motion at a fluid–solid interface. [Liang et al. (2022), text before Eq. 19 and Eqs. 19–20](https://doi.org/10.3390/s22145344) describe pressure mode shapes. A hydrophone above the bed requires the pressure at its actual depth. A velocity recording requires the time derivative of displacement.
 
-For a straight inline gauge of length $L$, SRipple multiplies the strain coefficient by $\left|\sin(k_jL/2)/(k_jL/2)\right|$. [Hubbard et al. (2022), Eqs. 9–11 and 24–29](https://doi.org/10.3390/s22124589) derive spatial averaging and the displacement difference across a gauge. Their spatial frequency is in cycles per metre. SRipple uses radians per metre and evaluates the factor at complex wavenumber for damped modes.
+For a straight inline gauge of length $L$, SRipple multiplies the strain coefficient by the gauge response factor
+
+$$
+\left|\frac{\sin(k_jL/2)}{k_jL/2}\right|.
+$$
+
+[Hubbard et al. (2022), Eqs. 9–11 and 24–29](https://doi.org/10.3390/s22124589) derive spatial averaging and the displacement difference across a gauge. Their spatial frequency is in cycles per metre. SRipple uses radians per metre and evaluates the factor at complex wavenumber for damped modes.
 
 **Near-field limitation.** Compare modes within a single channel at a given frequency. The ranking omits propagation distance, geometric spreading, differential attenuation and interference. For a cylindrical field the radial derivative also depends on distance. To predict average inline strain at a particular offset, compute the complex displacement at both gauge ends, subtract and divide by the gauge length before taking the magnitude. A single mode coefficient cannot establish which mode dominates a field record.
 
@@ -173,7 +199,7 @@ The inclined path, quadrature refinement, pole searches and acceptance threshold
 
 ### Computing small Hankel terms
 
-SRipple uses the definitions of SciPy’s [hankel1e](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.hankel1e.html) and [hankel2e](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.hankel2e.html). For the first kind, multiply the scaled value by exp(i z). For the second kind, multiply it by exp(−i z). Here z is the complex wavenumber times distance. SRipple switches to the scaled calculation when the corresponding decay exponent exceeds 600. It also retries nonfinite values on the decaying side. The switch guards against a numerical problem in an exponential tail. It does not truncate the integral or specify an offset for field acquisition.
+SRipple uses the definitions of SciPy’s [hankel1e](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.hankel1e.html) and [hankel2e](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.hankel2e.html). For the first kind, multiply the scaled value by $e^{iz}$. For the second kind, multiply it by $e^{-iz}$. Here $z=kr$ is the complex wavenumber times distance. SRipple switches to the scaled calculation when the corresponding decay exponent exceeds 600. It also retries nonfinite values on the decaying side. The switch guards against a numerical problem in an exponential tail. It does not truncate the integral or specify an offset for field acquisition.
 
 ## Software credits and scope
 

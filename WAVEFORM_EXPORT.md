@@ -17,7 +17,7 @@ SRipple writes and checks the native simulation first. Extra files appear in the
 
 ## Reading the CSV
 
-Open `waveforms/group_00_vertical_displacement.csv` in a spreadsheet or read it as a comma-separated table. The file has one header row and one row per time sample. `time_s` gives time in seconds. `R0001_x=20.0m [m]` is the first receiver at x = 20 m and its column contains displacement in metres. For velocity, column units are `[m/s]`. The receiver number starts at one within each group. The position is the signed x coordinate. The source location and absolute offsets are in `waveforms.json`.
+Open `waveforms/group_00_vertical_displacement.csv` in a spreadsheet or read it as a comma-separated table. The file has one header row and one row per time sample. `time_s` gives time in seconds. `R0001_x=20.0m [m]` is the first receiver at $x=20$ m and its column contains displacement in metres. For velocity, column units are `[m/s]`. The receiver number starts at one within each group. The position is the signed $x$ coordinate. The source location and absolute offsets are in `waveforms.json`.
 
 The following reads the example without rescaling or rounding its samples.
 
@@ -34,7 +34,7 @@ The text contains enough digits to reconstruct the float64 samples. Some spreads
 
 ## From a saved run
 
-A completed run from version 0.4.0 with simulation_records.npz and simulation_settings.json can be converted without solving again. Use the new package in a fresh kernel.
+A completed run from version 0.4.0 with `simulation_records.npz` and `simulation_settings.json` can be converted without solving again. Use the new package in a fresh kernel.
 
 ```python
 import sripple as sr
@@ -50,26 +50,26 @@ for message in report["errors"]:
     print(message)
 ```
 
-You can also pass the in-memory result of sripple.notebook.simulation.run_simulation. Specify `formats="csv"` explicitly. Omitting `formats` in Python keeps the previous selection of DAT, MiniSEED and SU.
+You can also pass the in-memory result of `sripple.notebook.simulation.run_simulation`. Specify `formats="csv"` explicitly. Omitting `formats` in Python keeps the previous selection of DAT, MiniSEED and SU.
 
 ```python
 report = sr.export_waveforms(simulation_result, r"D:/runs/shot_02", formats="csv")
 ```
 
-With strict=True (the Python default), an incompatible request raises WaveformExportError and publishes no partial set. With strict=False, as used in the notebook, the report lists each failure and keeps the successful files. Invalid paths, malformed global inputs and unknown format names raise an error in either mode. Every export uses a new subfolder, such as waveforms_001 on a repeat. Existing files remain intact.
+With `strict=True` (the Python default), an incompatible request raises `WaveformExportError` and publishes no partial set. With `strict=False`, as used in the notebook, the report lists each failure and keeps the successful files. Invalid paths, malformed global inputs and unknown format names raise an error in either mode. Every export uses a new subfolder, such as `waveforms_001` on a repeat. Existing files remain intact.
 
 ## Choosing a format
 
 | Format | Samples | Geometry and timing | Common limitations |
 | --- | --- | --- | --- |
-| .csv | UTF-8 decimal text, float64 precision | Time in seconds, one column per receiver with x in metres and sensor unit | Large tables can exceed spreadsheet limits. Read them with a numerical tool. |
-| .dat | Little-endian SEG-2 revision 1, float32 | Source and receiver x in metres, sampling period in seconds, zero delay and unity calibration | 16,383 receiver pointers per file and 32-bit file offsets. Split large groups. |
+| .csv | UTF-8 decimal text, float64 precision | Time in seconds, one column per receiver with $x$ in metres and sensor unit | Large tables can exceed spreadsheet limits. Read them with a numerical tool. |
+| .dat | Little-endian SEG-2 revision 1, float32 | Source and receiver $x$ in metres, sampling period in seconds, zero delay and unity calibration | 16,383 receiver pointers per file and 32-bit file offsets. Split large groups. |
 | .miniseed | MiniSEED 2, float64 through ObsPy | One trace per receiver, with synthetic UTC origin 2000-01-01 00:00:00. The JSON table maps trace IDs to position and units. | Requires ObsPy. An unrepresentable sample rate or split trace fails verification. |
-| .su | Little-endian Seismic Unix, float32 | Signed source and receiver coordinates with scalco, ns samples and dt in microseconds | 1–65,535 whole microseconds and at most 65,535 samples per trace. Some readers use signed 16-bit fields and work only up to 32,767. |
+| .su | Little-endian Seismic Unix, float32 | Signed source and receiver coordinates with `scalco`, `ns` samples and `dt` in microseconds | 1–65,535 whole microseconds and at most 65,535 samples per trace. Some readers use signed 16-bit fields and work only up to 32,767. |
 
-The exporter uses the actual sample count. For example, a 16 s run at 0.001 s gives 16,000 samples. A 16 s run at 0.0002 s gives 80,000 samples and exceeds the SU limit. Choose another format to keep all samples. If dt is 0.0000625 s, the SU header cannot express 62.5 microseconds. The exporter does not round dt, decimate or truncate the data.
+The exporter uses the actual sample count. For example, a 16 s run at 0.001 s gives 16,000 samples. A 16 s run at 0.0002 s gives 80,000 samples and exceeds the SU limit. Choose another format to keep all samples. If $\Delta t=0.0000625$ s, the SU header cannot express 62.5 microseconds. The exporter does not round $\Delta t$, decimate or truncate the data.
 
-SEG-2 and SU convert to float32. Extremely large values or nonzero samples that would become zero are rejected. Use native NPZ or MiniSEED to retain double precision. In SU, recover x by dividing sx and gx by the absolute value of a negative scalco. Positions must fit signed 32-bit integers with a common scale down to 0.0001 m. If the separate integer offset field cannot express an exact distance it is left zero. The manifest flags this case. Compute the offset from the scaled coordinates.
+SEG-2 and SU convert to float32. Extremely large values or nonzero samples that would become zero are rejected. Use native NPZ or MiniSEED to retain double precision. In SU, recover $x$ by dividing `sx` and `gx` by the absolute value of a negative `scalco`. Positions must fit signed 32-bit integers with a common scale down to 0.0001 m. If the separate integer offset field cannot express an exact distance it is left zero. The manifest flags this case. Compute the offset from the scaled coordinates.
 
 MiniSEED exports use local synthetic identifiers. XX is the network, R0001 is the first receiver, and the location code is the two-digit group index. The channel reflects nominal sampling rate and component. The JSON file is authoritative for physical quantity and direction. For example, vertical displacement and vertical velocity may have the same channel suffix. The time origin serves only to anchor relative time. SRipple generates no surveyed geographic coordinates, instrument response or actual acquisition timestamp.
 

@@ -19,7 +19,7 @@
 
 Simulate seismic records for a point force acting on layered ground, with or without an overlying water layer. The [Synthetic Simulation notebook](examples/synthetic_simulation.ipynb) shows how the source, soil and receiver positions affect the motion recorded across an array.
 
-[Preview the example](docs/Preview.html) · [Methods and references](METHODS.md) · [License and citation](#license-and-citation)
+[User guide](https://www.aserabbas.com/software/sripple/) · [Preview the example](https://www.aserabbas.com/software/sripple/docs/Preview.html) · [Methods and references](https://www.aserabbas.com/software/sripple/METHODS.html) · [License and citation](#license-and-citation)
 
 In Step 1, edit the layers, half-space and water depth directly. Set `WATER_DEPTH_M = None` for land or `LAYERS = []` for a uniform half-space. [Model setup and controls](docs/README.md)
 
@@ -41,7 +41,7 @@ python -c "import sripple; print(sripple.__version__)"
 python -m jupyterlab
 ```
 
-The version check should print `0.5.0`. Open `examples/synthetic_simulation.ipynb` in the JupyterLab session you just started. You can also copy this notebook alone to any writable folder. The installed package provides the supporting code. Choose **Restart Kernel and Run All Cells**. The first run uses Kjartansson constant Q with speeds specified at 20 Hz.
+The version check should print `0.5.0`. Open `examples/synthetic_simulation.ipynb` in the JupyterLab session you just started. You can also copy this notebook alone to any writable folder. The installed package provides the supporting code. Choose **Restart Kernel and Run All Cells**. The first run uses Kjartansson constant-Q damping with speeds specified at 20 Hz.
 
 1. Check the soil profile, receiver geometry and source spectrum in Steps 1–3.
 2. Run the calculation in Step 4. Read any integration warnings before interpreting amplitudes.
