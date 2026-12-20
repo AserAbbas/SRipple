@@ -4,7 +4,7 @@ SRipple calculates synthetic records from the response of the layered ground to 
 
 Cite the software version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.5.1) [Computer software]. GitHub preview. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
+> Abbas, Aser (2026). *SRipple* (Version 0.5.1) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 Choose references by result. If you generated seismograms and computed a dispersion image, use the rows for those two results. Cite the mode-selection method only if you also used it.
 

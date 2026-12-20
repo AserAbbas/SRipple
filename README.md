@@ -15,9 +15,9 @@
 [![Codacy code quality](https://app.codacy.com/project/badge/Grade/d22f445cd6d4461d8562774ef2eb9957?branch=main)](https://app.codacy.com/gh/AserAbbas/SRipple/dashboard)
 [![Codecov](https://codecov.io/gh/AserAbbas/SRipple/branch/main/graph/badge.svg)](https://app.codecov.io/gh/AserAbbas/SRipple)
 
-**GitHub preview 0.5.1** · [Download the complete GitHub ZIP](https://github.com/AserAbbas/SRipple/archive/refs/heads/main.zip)
+**Version 0.5.1** · [Download the complete ZIP](https://github.com/AserAbbas/SRipple/archive/refs/tags/v0.5.1.zip)
 
-The cylindrical steering and square-root weights in Step 6 require the matching GitHub code. The [PyPI release](https://pypi.org/project/sripple/0.5.0/) is 0.5.0 and includes the earlier notebook. To try these controls, extract the GitHub ZIP and install from that folder in a fresh environment as shown below.
+The Synthetic Simulation notebook now uses cylindrical steering by default and offers optional square-root receiver weights. To use the new controls, install `python -m pip install --upgrade "sripple[notebook]==0.5.1"` and open the 0.5.1 notebook. If you have an older copy, replace it or copy the new example to a separate folder.
 
 Simulate seismic records for a point force acting on layered ground, with or without an overlying water layer. The [Synthetic Simulation notebook](examples/synthetic_simulation.ipynb) shows how the source, soil and receiver positions affect the motion recorded across an array.
 
@@ -131,7 +131,7 @@ If you share the software, preserve the applicable notices and follow the GPL re
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.5.1) [Computer software]. GitHub preview. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
+> Abbas, Aser (2026). *SRipple* (Version 0.5.1) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 [CITATION.cff](CITATION.cff) · [BibTeX](CITATION.bib). 
 

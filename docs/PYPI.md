@@ -6,10 +6,10 @@ Step 6 uses cylindrical steering by default. Set `IMAGE_STEERING = "plane"` to r
 
 ## Install and run the notebook
 
-For this GitHub preview, extract the complete repository ZIP. In a fresh Python environment, open a terminal in the folder containing `pyproject.toml` and install the matching code and dependencies.
+In the Python environment you will use for JupyterLab, install SRipple with the notebook dependencies. If you are upgrading, copy the new notebook as well. Existing notebook files stay unchanged.
 
 ```sh
-python -m pip install ".[notebook]"
+python -m pip install --upgrade "sripple[notebook]==0.5.1"
 ```
 
 In a writable folder, start Python and run the following to copy the bundled notebook. The command stops if the file already exists.
@@ -47,7 +47,7 @@ For calculations without the notebook, install the base package with `python -m 
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-Abbas, A. (2026). *SRipple* (Version 0.5.1) [Computer software]. GitHub preview. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
+Abbas, A. (2026). *SRipple* (Version 0.5.1) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 The first notebook cell lists technical references for each calculation. SRipple is distributed under the [GNU General Public License, version 3 or later](https://www.gnu.org/licenses/gpl-3.0.html).
 

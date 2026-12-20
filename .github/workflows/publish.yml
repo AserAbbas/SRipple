@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Build and test only, or upload the tagged 0.5.0 release to public PyPI
+        description: Build and test only, or upload the tagged 0.5.1 release to public PyPI
         type: choice
         required: true
         default: check
@@ -30,8 +30,8 @@ jobs:
           python -m pip install --disable-pip-version-check build twine
           python -m build
           python -m twine check --strict dist/*
-          test -f dist/sripple-0.5.0-py3-none-any.whl
-          test -f dist/sripple-0.5.0.tar.gz
+          test -f dist/sripple-0.5.1-py3-none-any.whl
+          test -f dist/sripple-0.5.1.tar.gz
       - name: Run the installed notebook and verify the reference arrays
         env:
           OPENBLAS_NUM_THREADS: '1'
@@ -39,7 +39,7 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/sripple"
           source "$RUNNER_TEMP/sripple/bin/activate"
-          python -m pip install "dist/sripple-0.5.0-py3-none-any.whl[notebook]"
+          python -m pip install "dist/sripple-0.5.1-py3-none-any.whl[notebook]"
           python -m pip check
           cd "$RUNNER_TEMP"
           python "$VIRTUAL_ENV/share/sripple/verification/check_notebooks.py" check-output
@@ -49,18 +49,18 @@ jobs:
         with:
           name: sripple-distributions
           path: |
-            dist/sripple-0.5.0-py3-none-any.whl
-            dist/sripple-0.5.0.tar.gz
+            dist/sripple-0.5.1-py3-none-any.whl
+            dist/sripple-0.5.1.tar.gz
           if-no-files-found: error
           retention-days: 7
 
   publish:
-    if: github.repository == 'AserAbbas/sripple' && github.ref == 'refs/tags/v0.5.0' && inputs.mode == 'publish'
+    if: github.repository == 'AserAbbas/SRipple' && github.ref == 'refs/tags/v0.5.1' && inputs.mode == 'publish'
     needs: build
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/sripple/0.5.0/
+      url: https://pypi.org/project/sripple/0.5.1/
     permissions:
       id-token: write
     steps:
