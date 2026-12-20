@@ -36,7 +36,7 @@ to add layers; `LAYERS=[]` means a homogeneous half-space.
 | Input | Meaning | Units / choices |
 |---|---|---|
 | `thickness` | Finite layer thickness. Omit for a half-space. | m, positive |
-| `vs`, `vp` | S- and P-wave speeds | m/s, $V_P>\sqrt{4/3}\,V_S>0$ |
+| `vs`, `vp` | S- and P-wave speeds | m/s, $V_P>\sqrt{4/3} V_S>0$ |
 | `density` | Mass density $\rho$ | kg/m³, positive |
 | `ds`, `dp` | S- and P-wave damping ratios | Dimensionless. Enter 0.02 for 2%. |
 | `water_depth_m` | Water depth above the seabed | m, positive. `None` removes water. |

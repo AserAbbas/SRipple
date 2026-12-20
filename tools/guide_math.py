@@ -59,6 +59,10 @@ def _inline(tex):
 
 def _render(match):
     tex = unescape(match["tex"]).strip()
+    # GitHub rejects operatorname and may interpret stars or escaped
+    # punctuation as Markdown before its equation renderer runs.
+    if any(token in tex for token in (r"\operatorname", "^*", r"\,", r"\{", r"\}")):
+        raise PluginError(f"Use GitHub-compatible math in this expression: {tex}")
     if match["tag"] == "span":
         return _inline(tex)
     # Keep fractions intact. Wrap long identities at a top-level equality

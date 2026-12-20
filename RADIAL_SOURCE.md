@@ -22,7 +22,7 @@ records = sr.synthetic_sensor_records(
 np.testing.assert_allclose(records["ux"][:, 0], -records["ux"][:, 1])
 ~~~
 
-Remove `water_depth` and omit pressure for a dry surface. The signed offset is $\Delta x=x-x_s$ in metres, where $x$ and $x_s$ are the receiver and source coordinates. Zero offset is singular. The outward radial component `ux` is $u_r$. To express it along a fixed $+x$ instrument axis, use $u_x=\operatorname{sgn}(\Delta x)\,u_r$. A finite strain gauge must stay entirely on one side of the source. Its [average strain](docs/SIMULATION_NOTES.md#convergence-and-finite-gauges) is the displacement difference across the gauge divided by its length.
+Remove `water_depth` and omit pressure for a dry surface. The signed offset is $\Delta x=x-x_s$ in metres, where $x$ and $x_s$ are the receiver and source coordinates. Zero offset is singular. The outward radial component `ux` is $u_r$. To express it along a fixed $+x$ instrument axis, use $u_x=\mathrm{sgn}(\Delta x) u_r$. A finite strain gauge must stay entirely on one side of the source. Its [average strain](docs/SIMULATION_NOTES.md#convergence-and-finite-gauges) is the displacement difference across the gauge divided by its length.
 
 ## Modal calculation
 
@@ -32,7 +32,7 @@ SRipple applies this idea to the [coupled displacement–pressure eigenproblem](
 
 ## Finite-distance calculation
 
-For a unit force in the $+x$ direction, the solver evaluates the longitudinal column of the coupled P–SV compliance and the SH compliance. Let $\xi=kr$, where $k$ is horizontal wavenumber and $r$ is positive distance from the source. Averaging over propagation azimuth gives the following weights for integration with measure $k\,dk/(2\pi)$.
+For a unit force in the $+x$ direction, the solver evaluates the longitudinal column of the coupled P–SV compliance and the SH compliance. Let $\xi=kr$, where $k$ is horizontal wavenumber and $r$ is positive distance from the source. Averaging over propagation azimuth gives the following weights for integration with measure $k\mathrm{d}k/(2\pi)$.
 
 | Output | Longitudinal P–SV weight | SH weight |
 |---|---|---|

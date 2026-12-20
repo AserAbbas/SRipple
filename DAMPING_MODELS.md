@@ -57,7 +57,7 @@ In Synthetic Simulation, set `DAMPING_MODEL` to the law used for the input value
 At positive angular frequency $\omega$, SRipple uses the time factor $e^{-i\omega t}$. Let $C_0=\rho V^2$ denote the storage modulus for a P or S wave. The hysteretic model gives
 
 $$
-C^*(\omega)=C_0(1-2iD).
+C^{\ast}(\omega)=C_0(1-2iD).
 $$
 
 The frequency-independent material law is useful for frequency-domain comparisons. It is noncausal when extended over the entire spectrum.
@@ -68,7 +68,7 @@ The spring and dashpot in parallel have the same strain. Stress is the sum of th
 
 $$
 \eta=\frac{2 D_{\mathrm{ref}} C_0}{2\pi f_{\mathrm{ref}}},\qquad
-C^*(\omega)=C_0-i\omega\eta
+C^{\ast}(\omega)=C_0-i\omega\eta
 =C_0\left(1-2iD_{\mathrm{ref}}\frac{f}{f_{\mathrm{ref}}}\right).
 $$
 
@@ -84,19 +84,19 @@ $$
 Q=\frac{1}{2D},\qquad \gamma=\frac{\tan^{-1}(2D)}{\pi}.
 $$
 
-At $D=0$, use $\gamma=0$ and the elastic limit $Q=\infty$. Here $Q$ is the **modulus storage-to-loss ratio**. The complex P-wave modulus $M_P^*=\lambda^*+2\mu^*$ and shear modulus $\mu^*$ are
+At $D=0$, use $\gamma=0$ and the elastic limit $Q=\infty$. Here $Q$ is the **modulus storage-to-loss ratio**. The complex P-wave modulus $M_P^{\ast}=\lambda^{\ast}+2\mu^{\ast}$ and shear modulus $\mu^{\ast}$ are
 
 $$
-M_P^*(f)=\rho V_{P,\mathrm{ref}}^2\cos^2(\pi\gamma_P/2)
+M_P^{\ast}(f)=\rho V_{P,\mathrm{ref}}^2\cos^2(\pi\gamma_P/2)
 \left(\frac{f}{f_{\mathrm{ref}}}\right)^{2\gamma_P}e^{-i\pi\gamma_P},
 $$
 
 $$
-\mu^*(f)=\rho V_{S,\mathrm{ref}}^2\cos^2(\pi\gamma_S/2)
+\mu^{\ast}(f)=\rho V_{S,\mathrm{ref}}^2\cos^2(\pi\gamma_S/2)
 \left(\frac{f}{f_{\mathrm{ref}}}\right)^{2\gamma_S}e^{-i\pi\gamma_S}.
 $$
 
-The **bulk modulus** is $K^*=M_P^*-(4/3)\mu^*$. The corresponding homogeneous P or S body wave has
+The **bulk modulus** is $K^{\ast}=M_P^{\ast}-(4/3)\mu^{\ast}$. The corresponding homogeneous P or S body wave has
 
 $$
 c(f)=c_{\mathrm{ref}}(f/f_{\mathrm{ref}})^\gamma,
@@ -110,11 +110,11 @@ The cosine normalization ensures that $c(f_{\mathrm{ref}})=c_{\mathrm{ref}}$ eve
 
 ### Causality and Kramers–Kronig relations
 
-Loss and phase dispersion are linked by a causal power-law constitutive response, rather than adding attenuation to an otherwise fixed real wave speed. The negative-frequency response is the complex conjugate of the positive-frequency response. For the homogeneous compliance $J=1/M_P^*$, the real and imaginary parts obey
+Loss and phase dispersion are linked by a causal power-law constitutive response, rather than adding attenuation to an otherwise fixed real wave speed. The negative-frequency response is the complex conjugate of the positive-frequency response. For the homogeneous compliance $J=1/M_P^{\ast}$, the real and imaginary parts obey
 
 $$
-\Re J(\omega)=\frac{2}{\pi}\operatorname{PV}
-\int_0^\infty \frac{\Omega\,\Im J(\Omega)}{\Omega^2-\omega^2}\,d\Omega.
+\mathrm{Re} J(\omega)=\frac{2}{\pi}\mathrm{PV}
+\int_0^\infty \frac{\Omega \mathrm{Im} J(\Omega)}{\Omega^2-\omega^2}\mathrm{d}\Omega.
 $$
 
 The tests evaluate this relation with an independent quadrature after pairing the two sides of the principal-value pole and mapping the infinite interval to $(0,1)$. They also check the published phase-speed and attenuation equations, Rayleigh and SH analytic solutions, frequency-dependent assembly, caches, mode shapes, waveforms and archive round trips.
@@ -132,6 +132,6 @@ If a different profile still reaches the sample limit, inspect the frequency, da
 
 ## Physical checks
 
-SRipple checks the storage and loss of the bulk modulus $K^*=M_P^*-4\mu^*/3$. Storage must be positive and dissipation nonnegative. For hysteretic or Kelvin–Voigt inputs, this requires $D_P\geq (4/3)(V_S/V_P)^2D_S$. The Kjartansson check uses resolved moduli at the evaluation frequency. A pair of ratios can be valid over one band and inadmissible over another.
+SRipple checks the storage and loss of the bulk modulus $K^{\ast}=M_P^{\ast}-4\mu^{\ast}/3$. Storage must be positive and dissipation nonnegative. For hysteretic or Kelvin–Voigt inputs, this requires $D_P\geq (4/3)(V_S/V_P)^2D_S$. The Kjartansson check uses resolved moduli at the evaluation frequency. A pair of ratios can be valid over one band and inadmissible over another.
 
 Use `profile.at_frequency(f)` before inspecting a frequency-dependent material with `sripple.profile.complex_moduli`. The returned profile is a single-frequency equivalent. Keep the original profile for all multi-frequency calculations. Check accuracy where high loss, a new mode or closely spaced modes make a branch difficult to resolve. Causality of the constitutive law alone cannot eliminate finite-band or finite-record effects.

@@ -98,9 +98,9 @@ The theoretical calculation asks which waves can propagate freely in the profile
 For a wave travelling in the positive $x$ direction, SRipple uses the factor $e^{i(kx-\omega t)}$. Write the complex wavenumber as $k=k_r+i\alpha$. Its real part determines phase velocity $c$. Its imaginary part gives the spatial attenuation coefficient $\alpha$.
 
 $$
-c=\frac{\omega}{\operatorname{Re}(k)},
+c=\frac{\omega}{\mathrm{Re}(k)},
 \qquad
-\alpha=\operatorname{Im}(k).
+\alpha=\mathrm{Im}(k).
 $$
 
 Phase velocity is in m/s and attenuation is in Np/m. For a plane wave with $\alpha>0$, the amplitude decreases with distance according to
@@ -133,7 +133,7 @@ At a fixed angular frequency, write the scaled SRipple matrix as $T(k)=A-k^2 B$,
 [Beyn (2012), Theorem 2.4, Eqs. 5–6](https://doi.org/10.1016/j.laa.2011.03.030) gives the inverse matrix near a simple pole. Written for arbitrary eigenvector normalization, the residue of the sensor response is
 
 $$
-\operatorname{Res}_{k=k_j}\{d_s(k)T(k)^{-1}f\}
+\mathrm{Res}_{k=k_j}\left[d_s(k)T(k)^{-1}f\right]
 =\frac{(d_s(k_j)r_j)(\ell_j^H f)}
 {\ell_j^H T'(k_j)r_j}.
 $$
@@ -141,7 +141,7 @@ $$
 The cylindrical wavenumber integral supplies a factor $k_j$. Since $T'(k_j)=-2k_j B$, the two wavenumber factors cancel. Taking the magnitude gives the coefficient used for ranking modes, up to common transform constants,
 
 $$
-C_{s,j}=\frac{|d_s(k_j)r_j|\,|\ell_j^H f|}{2|\ell_j^H B r_j|}.
+C_{s,j}=\frac{|d_s(k_j)r_j|\cdot|\ell_j^H f|}{2|\ell_j^H B r_j|}.
 $$
 
 The superscript $H$ denotes conjugate transpose. The first numerator factor describes the receiver. The second describes how strongly the force excites the mode. The denominator removes the arbitrary scaling of the eigenvectors. [B. Wu et al. (2025), Eqs. 1–2](https://doi.org/10.1093/gji/ggae367) illustrate the cylindrical integral and the source and receiver factors for Rayleigh waves. Applying the general residue formula to SRipple's coupled matrix is the step specific to this implementation.
@@ -158,9 +158,9 @@ The components below are seabed entries of SRipple's **scaled** eigenvector. See
 
 | Channel | Magnitude used to rank modes | Interpretation |
 |---|---|---|
-| `uz` | $S_j\,\lvert r_z\rvert$ | Vertical displacement of the solid |
-| `ux` | $S_j\,\lvert k_j\rvert\,\lvert r_x\rvert$ | Radial displacement. The wavenumber restores the relative scaling between displacement components. |
-| `p` | $S_j\,\lvert r_p\rvert$ | Acoustic pressure on the water side of the seabed. Undefined on dry land. |
+| `uz` | $S_j \lvert r_z\rvert$ | Vertical displacement of the solid |
+| `ux` | $S_j \lvert k_j\rvert \lvert r_x\rvert$ | Radial displacement. The wavenumber restores the relative scaling between displacement components. |
+| `p` | $S_j \lvert r_p\rvert$ | Acoustic pressure on the water side of the seabed. Undefined on dry land. |
 | `exx` | $\lvert k_j\rvert C_{ux,j}$ | Inline strain for local plane-wave propagation along the gauge |
 
 [Zhu and Popovics (2006), paragraphs 7–12](https://doi.org/10.1029/2006GL026068) compare pressure and particle motion at a fluid–solid interface. [Liang et al. (2022), text before Eq. 19 and Eqs. 19–20](https://doi.org/10.3390/s22145344) describe pressure mode shapes. A hydrophone above the bed requires the pressure at its actual depth. A velocity recording requires the time derivative of displacement.

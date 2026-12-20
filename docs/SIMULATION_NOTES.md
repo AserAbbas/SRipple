@@ -15,11 +15,11 @@ At angular frequency $\omega$, the time factor is $e^{-i\omega t}$. Let $k$ deno
 For a vertical point force, integration over azimuth gives Bessel functions of the first kind, $J_0$ and $J_1$. The vertical and outward radial displacement responses per unit force are
 
 $$
-u_z(r)=\frac{1}{2\pi}\int_0^\infty kG_{zz}(k)J_0(kr)\,dk,
+u_z(r)=\frac{1}{2\pi}\int_0^\infty kG_{zz}(k)J_0(kr)\mathrm{d}k,
 $$
 
 $$
-u_r(r)=\frac{i}{2\pi}\int_0^\infty kG_{xz}(k)J_1(kr)\,dk.
+u_r(r)=\frac{i}{2\pi}\int_0^\infty kG_{xz}(k)J_1(kr)\mathrm{d}k.
 $$
 
 Point strain follows by differentiating the radial displacement. The derivative of the Bessel function is taken with respect to its argument $x$.
@@ -33,7 +33,7 @@ $$
 For a hydrophone at the seabed, define $G_{pz}(k)=K_w(k)G_{zz}(k)$. The pressure response is
 
 $$
-p(r)=\frac{1}{2\pi}\int_0^\infty kG_{pz}(k)J_0(kr)\,dk.
+p(r)=\frac{1}{2\pi}\int_0^\infty kG_{pz}(k)J_0(kr)\mathrm{d}k.
 $$
 
 These are responses to unit loading. Source weighting and time derivatives enter later.
@@ -59,7 +59,7 @@ $$
 A second radial term uses the factor $1/(k^2+a^2)$, where $a$ sets the wavenumber scale for the subtraction. Its transform uses the modified Bessel functions $K_0$ and $K_1$. The pressure response has a $1/k$ tail. For $z=ar$, the corresponding transform is
 
 $$
-\int_0^\infty\frac{J_0(u)}{u+z}\,du
+\int_0^\infty\frac{J_0(u)}{u+z}\mathrm{d}u
 =\frac{\pi}{2}\left[\mathbf{H}_0(z)-Y_0(z)\right].
 $$
 
@@ -82,7 +82,7 @@ SRipple checks the difference during refinement. When the two endpoint motions n
 For the real force $F(t)$, SRipple uses the Fourier convention
 
 $$
-S(f)=\int_{-\infty}^{\infty} F(t)e^{i2\pi f t}\,dt.
+S(f)=\int_{-\infty}^{\infty} F(t)e^{i2\pi f t}\mathrm{d}t.
 $$
 
 The zero-frequency and Nyquist bins are zero. SRipple integrates the active positive frequencies and leaves inactive bins at zero. With $\omega=2\pi f$, the multiplier is $-i\omega$ for velocity or strain rate and $(-i\omega)^2$ for acceleration. The inverse FFT includes the continuous-transform normalization $1/\Delta t$, where $\Delta t$ is the sample interval.

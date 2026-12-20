@@ -2,7 +2,7 @@
 
 ## Geometry and conventions
 
-Depth $z$ increases downward from the ground surface or seabed. With the time factor $e^{-i\omega t}$ and the spatial factor $e^{ikx}$, a wave travelling in the positive $x$ direction decays when $\operatorname{Im}(k)>0$. The attenuation coefficient is $\operatorname{Im}(k)$ in Np/m.
+Depth $z$ increases downward from the ground surface or seabed. With the time factor $e^{-i\omega t}$ and the spatial factor $e^{ikx}$, a wave travelling in the positive $x$ direction decays when $\mathrm{Im}(k)>0$. The attenuation coefficient is $\mathrm{Im}(k)$ in Np/m.
 
 The horizontal point force acts in the $+y$ direction at $(x_s,0,0)$, where $x_s$ is the source position. Receivers lie along the $x$ axis. They measure displacement, velocity or acceleration along $+y$ on both sides of the source. Radial receivers instead point away from the source. Version 0.5.0 supports surface sources and receivers with the array orientations described here.
 
@@ -26,7 +26,7 @@ t_{yz}=-\mu q u_y,
 q=\sqrt{k^2-\frac{\rho\omega^2}{\mu}}.
 $$
 
-For waveform integration, SRipple chooses the root with $\operatorname{Re}(q)>0$. For an outgoing propagating wave in the lossless limit, $q=-i\lvert q\rvert$.
+For waveform integration, SRipple chooses the root with $\mathrm{Re}(q)>0$. For an outgoing propagating wave in the lossless limit, $q=-i\lvert q\rvert$.
 
 The Love-wave solver matches displacement and traction at the interfaces. In each finite layer, it uses even and odd hyperbolic basis functions that remain regular at $q=0$ and independent of the square-root sign. Bounded exponentials and scaling of the basis functions and matrix rows keep the calculation stable when motion is concentrated in a buried layer. Inviscid water transmits no SH traction, so it leaves this boundary problem unchanged.
 
@@ -45,7 +45,7 @@ $$
 
 remains regular at cutoff. Each loss step uses a predictor for each mode, a Schur-complement correction and separate search intervals. The tolerance follows the spacing between adjacent roots. The solver checks that each mode has a distinct root and repeats the calculation with half the maximum loss step to verify branch identity.
 
-Accepted roots must be passive, decay into the half-space and satisfy the interface conditions within tolerance. A resolved branch with $\operatorname{Re}(q_H)\leq 0$ stays in the diagnostics and is excluded from trapped Love-wave curves. Such a continuation does not give a physical leaky-wave observable. Near a degeneracy, finite precision can prevent the solver from distinguishing two branches. Strict mode raises an error for unresolved paths. Use `strict=False` to inspect them.
+Accepted roots must be passive, decay into the half-space and satisfy the interface conditions within tolerance. A resolved branch with $\mathrm{Re}(q_H)\leq 0$ stays in the diagnostics and is excluded from trapped Love-wave curves. Such a continuation does not give a physical leaky-wave observable. Near a degeneracy, finite precision can prevent the solver from distinguishing two branches. Strict mode raises an error for unresolved paths. Use `strict=False` to inspect them.
 
 For an independent check, consider one low-speed layer of thickness $h$ over the half-space. Define the vertical wavenumber $\alpha$ in the layer and the decay constant $\gamma$ in the half-space by
 
@@ -69,8 +69,8 @@ This form avoids the poles of the tangent function. Independent tests also integ
 For a Love mode at a simple pole $k_j$, let $u_j(z)$ be its transverse displacement. The coefficient used for ranking is
 
 $$
-C_j=\left|k_j\operatorname{Res}_{k=k_j}G_{\mathrm{SH}}(k)\right|
-=\left|\frac{u_j(0)^2}{2\int_0^\infty \mu(z)u_j(z)^2\,dz}\right|.
+C_j=\left|k_j\mathrm{Res}_{k=k_j}G_{\mathrm{SH}}(k)\right|
+=\left|\frac{u_j(0)^2}{2\int_0^\infty \mu(z)u_j(z)^2\mathrm{d}z}\right|.
 $$
 
 The square inside the integral uses no complex conjugation. SRipple takes the magnitude after evaluating the ratio. It evaluates the layer integrals and half-space tail analytically, then checks the integral using composite Gauss quadrature. This avoids subtracting nearly equal surface admittances when a buried mode produces very little surface motion. The setting `derivative_rtol` controls agreement between the two integrals. Independent tests also compute residues by contour integration.
@@ -101,7 +101,7 @@ $$
 Integrating over wavenumber gives the transverse displacement per unit force,
 
 $$
-G_{tt}(r)=\frac{1}{2\pi}\int_0^\infty k F_t(k,r)\,dk.
+G_{tt}(r)=\frac{1}{2\pi}\int_0^\infty k F_t(k,r)\mathrm{d}k.
 $$
 
 Independent numerical integration over azimuth checks the weights. The static large-wavenumber correction restores the transverse Cerruti term $(1-\nu)/(2\pi\mu r)$, where $\nu$ is Poisson’s ratio. SRipple uses the complex material equivalents for a damped solid.
