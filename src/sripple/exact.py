@@ -2,9 +2,9 @@
 """Exact frequency-wavenumber seabed response (reference solver).
 
 Used to validate the thin-layer solver and to synthesize seabed records.
-The surface impedance of the layered solid is propagated upward from the
-half-space with a Riccati (impedance) recursion through thin sub-steps, which
-is numerically stable for evanescent waves. The water column enters as the
+Starting at the half-space, the solver updates the surface impedance
+through each full layer using reflection matrices. The propagation factors
+decay for evanescent waves. The water column enters as the
 exact vertical stiffness rho_w w^2 tanh(nu H)/nu at the seabed.
 
 Conventions: time dependence exp(-i w t), plane waves exp(i k x), z positive
@@ -132,6 +132,8 @@ def seabed_impedance(profile: SeabedProfile, k: np.ndarray, w: float, damping: f
                 kc = w / np.real(v)
                 near = np.abs(k - kc) <= 1e-10 * kc
                 k[near] = kc * (1 + 1e-9)
+    # Jiang et al. (2025), Eq. 5: outgoing P and SV columns give Z = T U^-1.
+    # See METHODS.md for the displacement and traction convention.
     hs = profile.halfspace
     vp_h, vs_h = _complex_speeds(hs, damping)
     P, S, _, _ = _eigvectors(k, w, vp_h, vs_h, hs.density, -1)
@@ -142,6 +144,10 @@ def seabed_impedance(profile: SeabedProfile, k: np.ndarray, w: float, damping: f
         vp_l, vs_l = _complex_speeds(lay, damping)
         Ed, Eu, nup, nus = _wave_bases(k, w, vp_l, vs_l, lay.density)
         Ud, Td, Uu, Tu = Ed[:, :2, :], Ed[:, 2:, :], Eu[:, :2, :], Eu[:, 2:, :]
+        # Reflection approach of Kennett and Kerry (1979). Match traction
+        # and displacement at the base, then propagate down and up once
+        # across the full thickness. Compare Jiang et al. (2025), Eq. 7,
+        # which expresses the impedance update using a layer propagator.
         Rb = -np.linalg.solve(Tu - Z @ Uu, Td - Z @ Ud)
         e = np.stack([np.exp(-nup * lay.thickness), np.exp(-nus * lay.thickness)], -1)
         Rt = e[:, :, None] * Rb * e[:, None, :]
