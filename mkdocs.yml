@@ -15,7 +15,11 @@ theme:
   features:
     - content.code.copy
     - navigation.top
+hooks:
+  - tools/guide_math.py
 markdown_extensions:
+  - pymdownx.arithmatex:
+      generic: true
   - tables
   - pymdownx.highlight
   - pymdownx.superfences

@@ -131,10 +131,8 @@ If you use SRipple in your research, teaching, or professional consulting, pleas
 
 [CITATION.cff](CITATION.cff) · [BibTeX](CITATION.bib). 
 
-**Optional Rayleigh mode selection on land** · Cite [Bhaumik and Cox (2026), Eqs. 7–8](https://arxiv.org/abs/2611.19591) for selecting the predominant Rayleigh mode from vertical surface motion under a vertical force.
+**Synthetic waveforms** · Cite [Kennett and Kerry (1979)](https://doi.org/10.1111/j.1365-246X.1979.tb06779.x) for the layered response and [Kennett (1980)](https://doi.org/10.1111/j.1365-246X.1980.tb04299.x) for wavenumber integration. SRipple computes the surface impedance recursively using reflected waves. [Jiang et al. (2025), Eqs. 5 and 7](https://doi.org/10.1186/s40623-025-02164-2) describe the impedance relations.
 
-**Scholte waves under water** · Cite **Abbas (2026), SRipple v0.5.0**, for the coupled water–solid calculation and the choice of predominant mode for each sensor. This applies to both vertical and inline forces.
+**Optional theoretical modes** · Cite [Bhaumik and Cox (2026)](https://arxiv.org/abs/2611.19591) for the thin-layer Rayleigh calculation on land. Their Eqs. 7–8 apply to predominant-mode selection for vertical motion under a vertical force. Cite Abbas (2026), SRipple, for the coupled Scholte calculation and sensor-specific extensions.
 
-**Other sensors and forces** · Cite SRipple for the extensions to radial motion, strain, pressure and inline excitation. [Lellouch et al. (2024), Eq. 1](https://doi.org/10.1029/2023GL105885) describe directional factors for Rayleigh waves on land.
-
-For waveform synthesis, damping, sensors and dispersion imaging, see [Methods and references](METHODS.md#waveforms-and-array-processing). Cite the sources relevant to your analysis.
+See the [citation guide](METHODS.md) for damping, fluid–solid coupling, dispersion imaging and wavefield decomposition.

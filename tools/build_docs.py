@@ -48,6 +48,15 @@ def stage(source):
     guide = guide.replace("../README.md#run-the-example",
                           "../index.md#install-and-run-the-notebook")
     (source / "docs/index.md").write_text(guide, encoding="utf-8")
+    preview = source / "docs/Preview.html"
+    html = preview.read_text(encoding="utf-8")
+    html = html.replace("../README.md#run-the-example", "../index.html#install-and-run-the-notebook")
+    html = html.replace("../docs/README.md", "index.html")
+    for name in ("METHODS", "DAMPING_MODELS", "docs/NOTEBOOK_FUNCTIONS",
+                 "RADIAL_SOURCE", "WAVEFORM_EXPORT"):
+        html = html.replace(f"../{name}.md", f"../{name}.html")
+    preview.write_text(html, encoding="utf-8")
+
     export = source / "WAVEFORM_EXPORT.md"
     export.write_text(export.read_text(encoding="utf-8").replace(
         "](verification/waveform_examples)",
@@ -64,5 +73,7 @@ if __name__ == "__main__":
         tmp = Path(temp)
         stage(tmp / "guide")
         shutil.copyfile(ROOT / "mkdocs.yml", tmp / "mkdocs.yml")
+        (tmp / "tools").mkdir()
+        shutil.copyfile(ROOT / "tools/guide_math.py", tmp / "tools/guide_math.py")
         config = load_config(config_file=str(tmp / "mkdocs.yml"), strict=True, site_dir=str(target))
         build(config)

@@ -56,9 +56,9 @@ In Synthetic Simulation, set `DAMPING_MODEL` to the law used for the input value
 
 For positive angular frequency ω and the convention exp(−iωt), let C₀ = ρV² denote the storage modulus for P or S. Hysteretic damping uses
 
-\[
+$$
 C^*(\omega)=C_0(1-2iD).
-\]
+$$
 
 The frequency-independent material law is useful for frequency-domain comparisons. It is noncausal when extended over the entire spectrum.
 
@@ -66,55 +66,56 @@ The frequency-independent material law is useful for frequency-domain comparison
 
 The spring and dashpot in parallel have the same strain. Stress is the sum of the elastic stress and the stress proportional to strain rate. [Langdon, Elegbe and McAleavey (2015), Eq. 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC4503392/) give the shear form. SRipple uses the opposite Fourier sign and applies this law to the P and S moduli. For each modulus,
 
-\[
-\eta=\frac{2 D_{\rm ref} C_0}{2\pi f_{\rm ref}},\qquad
+$$
+\eta=\frac{2 D_{\mathrm{ref}} C_0}{2\pi f_{\mathrm{ref}}},\qquad
 C^*(\omega)=C_0-i\omega\eta
-=C_0\left(1-2iD_{\rm ref}\frac{f}{f_{\rm ref}}\right).
-\]
+=C_0\left(1-2iD_{\mathrm{ref}}\frac{f}{f_{\mathrm{ref}}}\right).
+$$
 
 Viscosity η has units Pa·s. For Vs = 200 m/s, density 1800 kg/m³ and Ds = 0.02 at 20 Hz, G₀ = 72 MPa and shear viscosity is about 22,918 Pa·s. Keep the reference frequency with these ratios. Doubling it while retaining the same D halves the inferred viscosity. To change the reference while preserving viscosity, use `convert_damping_model("kelvin_voigt", new_frequency)`.
 
 ## Kjartansson constant Q
 
-[Kjartansson (1979), Eqs. 18 and 21–26](https://doi.org/10.1029/JB084iB09p04737) gives the constant-Q power law. The following formulas apply to this model.
+[Kjartansson (1979), Eqs. 18 and 21–26](https://doi.org/10.1029/JB084iB09p04737) gives the constant-Q power law.
 
-All frequencies f and f_ref are positive and in Hz. The angular frequency is ω = 2πf. Density ρ is in kg/m³. For either P or S, let c_ref be the input phase speed in m/s and D be the dimensionless input damping ratio (`dp` or `ds`; 0.02 means 2%). Define
+Both the frequency $f$ and the reference frequency $f_{\mathrm{ref}}$ are positive and expressed in Hz. The angular frequency is $\omega=2\pi f$. Density $\rho$ is in kg/m³. For either P or S, let $c_{\mathrm{ref}}$ be the input phase speed in m/s and $D$ be the dimensionless input damping ratio (`dp` or `ds`). Enter 0.02 for 2%. Define
 
-\[
+$$
 Q=\frac{1}{2D},\qquad \gamma=\frac{\tan^{-1}(2D)}{\pi}.
-\]
+$$
 
-At D = 0, use γ = 0 and the elastic limit Q = ∞. Q here is the **modulus storage-to-loss ratio**, not a fitted modal attenuation parameter. The complex P-wave modulus M* = λ* + 2μ* and shear modulus μ* are
+At $D=0$, use $\gamma=0$ and the elastic limit $Q=\infty$. Here $Q$ is the **modulus storage-to-loss ratio**. The complex P-wave modulus $M_P^*=\lambda^*+2\mu^*$ and shear modulus $\mu^*$ are
 
-\[
+$$
 M_P^*(f)=\rho V_{P,\mathrm{ref}}^2\cos^2(\pi\gamma_P/2)
-\left(\frac{f}{f_\mathrm{ref}}\right)^{2\gamma_P}e^{-i\pi\gamma_P},
-\]
-\[
+\left(\frac{f}{f_{\mathrm{ref}}}\right)^{2\gamma_P}e^{-i\pi\gamma_P},
+$$
+
+$$
 \mu^*(f)=\rho V_{S,\mathrm{ref}}^2\cos^2(\pi\gamma_S/2)
-\left(\frac{f}{f_\mathrm{ref}}\right)^{2\gamma_S}e^{-i\pi\gamma_S}.
-\]
+\left(\frac{f}{f_{\mathrm{ref}}}\right)^{2\gamma_S}e^{-i\pi\gamma_S}.
+$$
 
-The bulk modulus is **K* = M_P* − (4/3)μ***; M_P* is not the bulk modulus. The corresponding homogeneous P or S body wave has
+The **bulk modulus** is $K^*=M_P^*-(4/3)\mu^*$. The corresponding homogeneous P or S body wave has
 
-\[
-c(f)=c_\mathrm{ref}(f/f_\mathrm{ref})^\gamma,
+$$
+c(f)=c_{\mathrm{ref}}(f/f_{\mathrm{ref}})^\gamma,
 \qquad
 \alpha(f)=\frac{2\pi f}{c(f)}\tan(\pi\gamma/2),
-\]
+$$
 
 where α is in Np/m and a travelling amplitude decays as exp(−αr). For a layered surface wave, its phase speed and attenuation must still be solved from the full layered boundary-value problem. They are not obtained by inserting a material Vs into this body-wave equation.
 
-The cosine normalization ensures that **phase speed at f_ref is exactly c_ref**, including finite damping. Hysteretic and Kelvin–Voigt damping treat ρv² as the storage modulus. Keeping the same numerical speeds when switching to Kjartansson therefore introduces differences of order D² at the reference frequency.
+The cosine normalization ensures that $c(f_{\mathrm{ref}})=c_{\mathrm{ref}}$ even with finite damping. Hysteretic and Kelvin–Voigt damping treat ρv² as the storage modulus. Keeping the same numerical speeds when switching to Kjartansson therefore introduces differences of order D² at the reference frequency.
 
 ### Causality and Kramers–Kronig relations
 
-Loss and phase dispersion are linked by a causal power-law constitutive response, rather than adding attenuation to an otherwise fixed real wave speed. The negative-frequency response is the complex conjugate of the positive-frequency response. For the homogeneous compliance J = 1/M*, the real and imaginary parts obey
+Loss and phase dispersion are linked by a causal power-law constitutive response, rather than adding attenuation to an otherwise fixed real wave speed. The negative-frequency response is the complex conjugate of the positive-frequency response. For the homogeneous compliance $J=1/M_P^*$, the real and imaginary parts obey
 
-\[
+$$
 \Re J(\omega)=\frac{2}{\pi}\operatorname{PV}
 \int_0^\infty \frac{\Omega\,\Im J(\Omega)}{\Omega^2-\omega^2}\,d\Omega.
-\]
+$$
 
 The tests evaluate this relation with an independent quadrature after pairing the two sides of the principal-value pole and mapping the infinite interval to (0,1). They also check the published phase-speed and attenuation equations, Rayleigh and SH analytic solutions, frequency-dependent assembly, caches, mode shapes, waveforms and archive round trips.
 
@@ -131,6 +132,6 @@ If a different profile still reaches the sample limit, inspect the frequency, da
 
 ## Physical checks
 
-SRipple checks the storage and loss of the bulk modulus K* = M* − 4G*/3. Storage must be positive and dissipation nonnegative. For hysteretic or Kelvin–Voigt inputs, this requires Dp ≥ (4/3)(Vs/Vp)² Ds. The Kjartansson check uses resolved moduli at the evaluation frequency. A pair of ratios can be valid over one band and inadmissible over another.
+SRipple checks the storage and loss of the bulk modulus $K^*=M_P^*-4\mu^*/3$. Storage must be positive and dissipation nonnegative. For hysteretic or Kelvin–Voigt inputs, this requires Dp ≥ (4/3)(Vs/Vp)² Ds. The Kjartansson check uses resolved moduli at the evaluation frequency. A pair of ratios can be valid over one band and inadmissible over another.
 
 Use `profile.at_frequency(f)` before inspecting a frequency-dependent material with `sripple.profile.complex_moduli`. The returned profile is a single-frequency equivalent. Keep the original profile for all multi-frequency calculations. Check accuracy where high loss, a new mode or closely spaced modes make a branch difficult to resolve. Causality of the constitutive law alone cannot eliminate finite-band or finite-record effects.
