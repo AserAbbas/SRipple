@@ -6,37 +6,22 @@ Step 6 uses cylindrical steering by default. Set `IMAGE_STEERING = "plane"` to r
 
 ## Install and run the notebook
 
-In the Python environment you will use for JupyterLab, install SRipple with the notebook dependencies. If you are upgrading, copy the new notebook as well. Existing notebook files stay unchanged.
+Open a terminal in the folder where you want to work. Run these commands in the same Python environment.
 
 ```sh
-python -m pip install --upgrade "sripple[notebook]==0.5.1"
+pip install sripple
+sripple notebook
 ```
 
-In a writable folder, start Python and run the following to copy the bundled notebook. The command stops if the file already exists.
+The first command installs SRipple, JupyterLab and the dependencies for plotting, theoretical modes and waveform export. The second saves a fresh copy of `synthetic_simulation.ipynb` in your folder and opens it in JupyterLab. If the name is taken, SRipple adds a number to the new copy. To resume your work, reopen the file you edited.
 
-```python
-from importlib.metadata import distribution
-from pathlib import Path
+**Upgrading from an earlier version?** Run `pip install --upgrade sripple` first. Your saved notebooks keep their original settings and code. Run `sripple notebook` to get the matching example.
 
-name = "synthetic_simulation.ipynb"
-files = distribution("sripple").files or []
-notebook = next(f for f in files if f.as_posix().endswith("share/sripple/examples/" + name))
-data = notebook.locate().read_bytes()
-with Path(name).open("xb") as output:
-    output.write(data)
-```
-
-Exit Python and start JupyterLab in that folder.
-
-```sh
-python -m jupyterlab synthetic_simulation.ipynb
-```
+To save a copy without launching JupyterLab, run `sripple notebook --copy-only`. To choose an existing folder, use `sripple notebook --directory "My project"`. If the command is unavailable, use `python -m pip install --upgrade sripple` and `python -m sripple notebook` with the same Python interpreter.
 
 Select the kernel for the environment where you installed SRipple. Choose **Restart Kernel and Run All Cells**. Check the soil profile, receiver geometry, and source spectrum before interpreting the records. To model a site on land, set `WATER_DEPTH_M = None` and leave the pressure receivers disabled.
 
 ## Python library
-
-For calculations without the notebook, install the base package with `python -m pip install sripple`. To add the optional waveform export dependencies, install `sripple[waveforms]`.
 
 - Calculate phase velocity, spatial attenuation, and modal coefficients for Rayleigh, Scholte, and Love waves.
 - Simulate vertical, radial, and transverse point forces on land or at the seabed.
@@ -47,7 +32,7 @@ For calculations without the notebook, install the base package with `python -m 
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-Abbas, A. (2026). *SRipple* (Version 0.5.1) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
+Abbas, A. (2026). *SRipple* (Version 0.5.2) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 The first notebook cell lists technical references for each calculation. SRipple is distributed under the [GNU General Public License, version 3 or later](https://www.gnu.org/licenses/gpl-3.0.html).
 

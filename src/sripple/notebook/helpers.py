@@ -90,13 +90,13 @@ def notice(text, kind='info'):
     display(HTML('<div style="color:#16344a;padding:11px 14px;margin:10px 0;border-radius:5px;background:'+color+'">'+html.escape(text)+'</div>'))
 
 
-def setup_notebook(expected_version='0.5.1',*,show_tables=True):
+def setup_notebook(expected_version='0.5.2',*,show_tables=True):
     """Load the source supplied with this notebook and check its version.
     
     Parameters
     ----------
     expected_version : str, optional
-        Default: '0.5.1'.
+        Default: '0.5.2'.
         Required package version; retain the supplied value.
     show_tables : bool, optional
         Default: True.

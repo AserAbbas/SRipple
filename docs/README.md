@@ -2,7 +2,7 @@
 
 [Open the notebook](../examples/synthetic_simulation.ipynb) · [Preview the results](Preview.html) · [Installation](../README.md#run-the-example)
 
-With the notebook dependencies available, open the example in the extracted archive. If SRipple is absent from the kernel, the example loads the adjacent project’s `src/sripple` package. To run a copy of the notebook on its own, install `python -m pip install --upgrade "sripple[notebook]==0.5.1"` in the same Python environment first. Start with **Restart Kernel and Run All Cells**. Review the profile, geometry and source before interpreting the traces and dispersion image.
+Run `pip install sripple` and then `sripple notebook` in your project folder. If you already have an older version, use `pip install --upgrade sripple` before opening the new example. Start with **Restart Kernel and Run All Cells**. Review the profile, geometry and source before interpreting the traces and dispersion image.
 
 [Input and output controls](NOTEBOOK_FUNCTIONS.md) · [Simulation notes](SIMULATION_NOTES.md) · [Export waveforms](../WAVEFORM_EXPORT.md)
 
@@ -18,6 +18,6 @@ The saved `notebook_settings.json` records the inputs you executed. The file `si
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.5.1) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
+> Abbas, Aser (2026). *SRipple* (Version 0.5.2) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 Please also cite the [methods you use](../METHODS.md). [Citation file](../CITATION.cff) · [BibTeX](../CITATION.bib) · [GNU GPL version 3 or later](../LICENSE.txt)

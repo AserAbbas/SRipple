@@ -1,6 +1,6 @@
 # Saving synthetic waveforms
 
-Open the [sample CSV](verification/waveform_examples/group_00_vertical_displacement.csv) or compare [all four formats](verification/waveform_examples). The example uses a 31-receiver simulation from version 0.5.1 with Kjartansson damping and a reference frequency of 20 Hz. Each trace has 400 samples at a 5 ms interval. The original NPZ and settings are included for comparison.
+Open the [sample CSV](verification/waveform_examples/group_00_vertical_displacement.csv) or compare [all four formats](verification/waveform_examples). The example uses a 31-receiver simulation from version 0.5.2 with Kjartansson damping and a reference frequency of 20 Hz. Each trace has 400 samples at a 5 ms interval. The original NPZ and settings are included for comparison.
 
 ## From the simulation notebook
 
@@ -77,7 +77,7 @@ The records can contain vertical, radial and transverse displacement, velocity o
 
 ## Troubleshooting
 
-- If MiniSEED is unavailable, install ObsPy in the active kernel with `%pip install obspy`, restart and rerun the notebook. SEG-2 and SU use NumPy and the standard library. Installing `python -m pip install ".[notebook]"` from the release root includes ObsPy.
+- If MiniSEED is unavailable, install ObsPy in the active kernel with `%pip install obspy`, restart and rerun the notebook. SEG-2 and SU use NumPy and the standard library. The standard SRipple installation includes ObsPy.
 - If the selections are invalid, use an exact format name and a list of valid group indices. The word dat means SEG-2 binary here.
 - If a native checksum fails, restore the matching NPZ and JSON from the same run.
 - If a group has invalid time sampling, missing observations or nonfinite amplitudes, check the simulation output. Modal results and dispersion images alone contain no receiver time histories.

@@ -1,4 +1,4 @@
-# Inline horizontal excitation in SRipple 0.5.1
+# Inline horizontal excitation in SRipple 0.5.2
 
 In [Synthetic Simulation](examples/synthetic_simulation.ipynb), set `SOURCE_DIRECTION = "radial"` and enable the radial displacement row. Run the notebook from the beginning after a source change. Vertical excitation remains the default.
 
@@ -48,7 +48,7 @@ The numerical integration removes and restores the homogeneous SH response, stat
 
 **Rayleigh waves on land** · Cite [Bhaumik and Cox (2026), Eqs. 7–8](https://arxiv.org/abs/2611.19591) for selecting the predominant Rayleigh mode from vertical surface motion under a vertical force.
 
-**Scholte waves under water** · Cite [**Abbas (2026), SRipple v0.5.1**](https://doi.org/10.5281/zenodo.25410572), for the coupled water–solid calculation and the choice of predominant mode for each sensor. This applies to both vertical and inline forces.
+**Scholte waves under water** · Cite [**Abbas (2026), SRipple v0.5.2**](https://doi.org/10.5281/zenodo.25410572), for the coupled water–solid calculation and the choice of predominant mode for each sensor. This applies to both vertical and inline forces.
 
 **Other sensors and forces** · Cite SRipple for the extensions to radial motion, strain, pressure and inline excitation. [Lellouch et al. (2024), Eq. 1](https://doi.org/10.1029/2023GL105885) describe directional factors for Rayleigh waves on land.
 

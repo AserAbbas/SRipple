@@ -33,13 +33,10 @@ def stage(source):
         "## Install and run the notebook",
     )
     # Hosted readers can download the exact notebook staged alongside this page.
-    setup, remainder = intro.split("In a writable folder,", 1)
-    _, after_launch = remainder.split("Exit Python and start JupyterLab in that folder.", 1)
-    intro = (
-        setup
-        + '<a href="examples/synthetic_simulation.ipynb" download>Download the example notebook</a> '
-        + "and save it in a writable folder. In that folder, start JupyterLab."
-        + after_launch
+    intro = intro.replace(
+        "Select the kernel for the environment",
+        '<a href="examples/synthetic_simulation.ipynb" download>Download the example notebook</a> '
+        "if you prefer to open it manually. Select the kernel for the environment",
     )
     (source / "index.md").write_text(intro, encoding="utf-8")
 

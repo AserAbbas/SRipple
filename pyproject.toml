@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sripple"
-version = "0.5.1"
+version = "0.5.2"
 description = "Seismic wave modelling in layered elastic and viscoelastic media, including Scholte, Rayleigh and Love waves"
 readme = "docs/PYPI.md"
 keywords = ["seismology", "surface waves", "MASW", "Rayleigh", "Scholte", "Love", "attenuation", "dispersion"]
@@ -17,17 +17,24 @@ license = "GPL-3.0-or-later"
 license-files = ["LICENSE.txt"]
 authors = [{name = "Aser Abbas"}]
 requires-python = ">=3.9"
-dependencies = ["numpy>=1.22", "scipy>=1.8"]
+dependencies = [
+    "numpy>=1.22", "scipy>=1.8", "matplotlib", "ipython", "jupyterlab",
+    "ipykernel", "disba", "obspy>=1.4",
+]
+
+[project.scripts]
+sripple = "sripple.cli:main"
 
 [project.urls]
 Repository = "https://github.com/AserAbbas/sripple"
 DOI = "https://doi.org/10.5281/zenodo.25410572"
 
 [project.optional-dependencies]
-waveforms = ["obspy>=1.4"]
-test = ["pytest", "disba", "matplotlib", "ipython"]
-notebook = ["matplotlib", "ipython", "jupyterlab", "ipykernel", "disba", "obspy>=1.4"]
-plot = ["matplotlib"]
+test = ["pytest"]
+# Retain the extra names so existing install commands keep working.
+waveforms = []
+notebook = []
+plot = []
 
 [tool.setuptools.packages.find]
 where = ["src"]

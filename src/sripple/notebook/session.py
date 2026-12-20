@@ -81,7 +81,7 @@ def configure(ns, switches):
                          "axes.labelcolor":"#18374a", "axes.titlecolor":"#16344a",
                          "axes.edgecolor":"#657988", "pdf.fonttype":42,
                          "axes.axisbelow":True, "legend.framealpha":.93})
-    print(f"SRipple 0.5.1   |   PNG {ns['FIGURE_DPI']} dpi" + (" + PDF" if ns["SAVE_PDF"] else ""))
+    print(f"SRipple 0.5.2   |   PNG {ns['FIGURE_DPI']} dpi" + (" + PDF" if ns["SAVE_PDF"] else ""))
     return ui.resolve_output_folder(ns["OUTPUT_FOLDER"])
 
 

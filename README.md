@@ -15,9 +15,7 @@
 [![Codacy code quality](https://app.codacy.com/project/badge/Grade/d22f445cd6d4461d8562774ef2eb9957?branch=main)](https://app.codacy.com/gh/AserAbbas/SRipple/dashboard)
 [![Codecov](https://codecov.io/gh/AserAbbas/SRipple/branch/main/graph/badge.svg)](https://app.codecov.io/gh/AserAbbas/SRipple)
 
-**Version 0.5.1** · [Download the complete ZIP](https://github.com/AserAbbas/SRipple/archive/refs/tags/v0.5.1.zip)
-
-The Synthetic Simulation notebook now uses cylindrical steering by default and offers optional square-root receiver weights. To use the new controls, install `python -m pip install --upgrade "sripple[notebook]==0.5.1"` and open the 0.5.1 notebook. If you have an older copy, replace it or copy the new example to a separate folder.
+**Version 0.5.2** · [Download the complete ZIP](https://github.com/AserAbbas/SRipple/archive/refs/tags/v0.5.2.zip)
 
 Simulate seismic records for a point force acting on layered ground, with or without an overlying water layer. The [Synthetic Simulation notebook](examples/synthetic_simulation.ipynb) shows how the source, soil and receiver positions affect the motion recorded across an array.
 
@@ -27,23 +25,20 @@ In Step 1, edit the layers, half-space and water depth directly. Set `WATER_DEPT
 
 ## Run the example
 
-### Open the complete ZIP
-
-Extract the entire archive. If you already have the notebook dependencies, open `examples/synthetic_simulation.ipynb` in JupyterLab and run it. Keep `examples` and `src` in the same project folder. The notebook uses an installed SRipple first. If there is no installation, it loads the package from `src/sripple` when the kernel starts in `examples` or the project root. It does not install anything or change your Python search path.
-
-The default run needs Python 3.9 or newer, NumPy 1.22 or newer, SciPy 1.8 or newer, Matplotlib and a Jupyter Python kernel. For a new environment, a copied notebook or the optional features, use the installation below.
-
-### Install SRipple or run a separate copy
-
-In a fresh Python environment, open a terminal in the extracted folder containing `pyproject.toml` and run
+Open a terminal in the folder where you want to work. Run these commands in the same Python environment.
 
 ```sh
-python -m pip install ".[notebook]"
-python -c "import sripple; print(sripple.__version__)"
-python -m jupyterlab
+pip install sripple
+sripple notebook
 ```
 
-The version check should print `0.5.1`. Open `examples/synthetic_simulation.ipynb` in the JupyterLab session you just started. You can also copy this notebook alone to any writable folder. The installed package provides the supporting code. Choose **Restart Kernel and Run All Cells**. The first run uses Kjartansson constant-Q damping with speeds specified at 20 Hz.
+The first command installs SRipple, JupyterLab and the dependencies for plotting, theoretical modes and waveform export. The second saves a fresh copy of `synthetic_simulation.ipynb` in your folder and opens it in JupyterLab. If the name is taken, SRipple adds a number to the new copy. To resume your work, reopen the file you edited.
+
+**Upgrading from an earlier version?** Run `pip install --upgrade sripple` first. Your saved notebooks keep their original settings and code. Run `sripple notebook` to get the matching example.
+
+To save a copy without launching JupyterLab, run `sripple notebook --copy-only`. To choose an existing folder, use `sripple notebook --directory "My project"`. If the command is unavailable, use `python -m pip install --upgrade sripple` and `python -m sripple notebook` with the same Python interpreter.
+
+Choose **Restart Kernel and Run All Cells**. The first run uses Kjartansson constant-Q damping with speeds specified at 20 Hz.
 
 1. Check the soil profile, receiver geometry and source spectrum in Steps 1–3.
 2. Run the calculation in Step 4. Read any integration warnings before interpreting amplitudes.
@@ -52,23 +47,11 @@ The version check should print `0.5.1`. Open `examples/synthetic_simulation.ipyn
 
 Step 6 uses cylindrical steering by default. Set `IMAGE_STEERING = "plane"` to reproduce the earlier image. Choose `IMAGE_WEIGHTING = "sqrt"` to multiply each receiver by the square root of its horizontal distance from the source. The default `"none"` gives equal weights.
 
-If you installed the wheel with the notebook dependencies, run this command in a writable folder to copy the notebook from your Python environment. Choose a folder without an existing copy.
+### Using the ZIP
 
-```sh
-python -c "import sys, pathlib; p = pathlib.Path('synthetic_simulation.ipynb'); data = (pathlib.Path(sys.prefix) / 'share' / 'sripple' / 'examples' / p).read_bytes(); p.open('xb').write(data)"
-```
+Extract the complete archive. Open a terminal in the folder containing `pyproject.toml` and run `python -m pip install .` followed by `sripple notebook`. You can also open `examples/synthetic_simulation.ipynb` directly. Keep `examples` and `src` together if you use the source copy with the dependencies already installed.
 
-### If Jupyter says it cannot find SRipple
-
-Each notebook runs in a Python environment called a kernel. If you are using the ZIP without installing SRipple, first check that you extracted the entire folder and started the notebook in `examples`. A missing dependency such as SciPy requires the installation step above. If you have an older SRipple installed, switch to a kernel with 0.5.1 or one with the dependencies alone. If the terminal prints `0.5.1` but the notebook reports `This kernel cannot find SRipple` or `No module named 'sripple'`, stop the run. Errors about `sim` or `state` in later cells can follow from the failed import.
-
-In the same terminal environment where the version check succeeded, run this command to make the environment available in Jupyter.
-
-```sh
-python -m ipykernel install --user --name sripple-051 --display-name "SRipple 0.5.1"
-```
-
-Refresh JupyterLab, open the notebook and choose **Kernel → Change Kernel → SRipple 0.5.1**. Then choose **Restart Kernel and Run All Cells**. If the terminal version check also failed, complete the installation from the folder containing `pyproject.toml` first.
+If JupyterLab reports a version mismatch, select the kernel where you installed SRipple 0.5.2, restart it and run all cells. Verify the selected environment with `python -m sripple --version`.
 
 ## Choose the physical model
 
@@ -113,7 +96,7 @@ A successful run prints `Synthetic Simulation checks passed.` The output folder 
 From the extracted source folder containing `pyproject.toml`, run
 
 ```sh
-python -m pip install ".[test,waveforms]"
+python -m pip install ".[test]"
 python -m pytest tests
 ```
 
@@ -131,7 +114,7 @@ If you share the software, preserve the applicable notices and follow the GPL re
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.5.1) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
+> Abbas, Aser (2026). *SRipple* (Version 0.5.2) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 [CITATION.cff](CITATION.cff) · [BibTeX](CITATION.bib). 
 
