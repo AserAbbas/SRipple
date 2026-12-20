@@ -1,12 +1,15 @@
 """Check the actual editable inputs, including the four original test geometries."""
 import ast
 import json
-import subprocess
 import sys
+import types
+from importlib.machinery import PathFinder
 from pathlib import Path
+from unittest.mock import patch
 
 import matplotlib.pyplot as plt
 import pytest
+from _notebook_bootstrap import _load_sripple
 
 from sripple.notebook import session as guide
 from sripple.notebook import steps
@@ -99,14 +102,22 @@ def test_only_one_example_and_no_path_injection():
     assert "PROFILE_NAME" not in source
 
 
-@pytest.mark.parametrize("case", ["root", "examples", "missing", "partial", "installed", "failed"])
-def test_notebook_package_discovery(tmp_path, case):
-    # Run the actual notebook loader with site packages disabled so the
-    # development installation cannot make a broken fallback appear to work.
+def test_notebook_loader_matches_reference():
+    """Reject unexpected notebook code before testing the loader in-process."""
     book = json.loads((EXAMPLES / "synthetic_simulation.ipynb").read_text(encoding="utf8"))
     source = next("".join(c["source"]) for c in book["cells"]
                   if "def _load_sripple(" in "".join(c["source"]))
-    loader = source.split("\ntry:\n    pm = _load_sripple()", 1)[0]
+    prefix, call, _ = source.partition("\ntry:\n    pm = _load_sripple()")
+    assert call
+    reference = Path(__file__).with_name("_notebook_bootstrap.py").read_text(encoding="utf8")
+    expected = ast.parse(reference).body[1:]  # Skip the module docstring.
+    actual = ast.parse(prefix).body
+    assert sorted(ast.dump(node) for node in actual[:-1]) == sorted(ast.dump(node) for node in expected[:-1])
+    assert ast.dump(actual[-1]) == ast.dump(expected[-1])
+
+
+@pytest.mark.parametrize("case", ["root", "examples", "missing", "partial", "installed", "failed"])
+def test_notebook_package_discovery(tmp_path, case, monkeypatch):
     examples = tmp_path / "examples"
     examples.mkdir()
     (examples / "synthetic_simulation.ipynb").touch()
@@ -121,32 +132,29 @@ def test_notebook_package_discovery(tmp_path, case):
         (package / "marker.py").touch()
         if case != "partial":
             (tmp_path / "pyproject.toml").touch()
-    if case in ("missing", "partial", "failed"):
-        missing = "missing_sripple_test_dependency" if case == "failed" else "sripple"
-        probe = f'''
-try:
-    _load_sripple()
-except ModuleNotFoundError as exc:
-    assert exc.name == {missing!r}
-    assert "sripple" not in sys.modules and "sripple.marker" not in sys.modules
-else:
-    raise AssertionError("Incomplete or broken source tree accepted")
-'''
-    elif case == "installed":
-        probe = '''
-import types
-installed = sys.modules["sripple"] = types.ModuleType("sripple")
-assert _load_sripple() is installed
-'''
-    else:
-        probe = f'''
-package = _load_sripple()
-assert Path(package.__file__).parent == Path({str(package)!r})
-assert package.marker is sys.modules["sripple.marker"]
-assert _load_sripple() is package
-'''
-    code = loader + "\nbefore = list(sys.path)\n" + probe + "\nassert sys.path == before"
-    script = tmp_path / "check_loader.py"
-    script.write_text(code, encoding="utf-8")
-    subprocess.run([sys.executable, "-I", "-S", str(script)],
-                   cwd=tmp_path if case == "root" else examples, check=True)
+
+    # Only the temporary package should be discoverable during the probe.
+    # Restore the original module cache even if the loader raises.
+    monkeypatch.chdir(tmp_path if case == "root" else examples)
+    monkeypatch.setattr(sys, "path", [])
+    monkeypatch.setattr(sys, "meta_path", [PathFinder])
+    with patch.dict(sys.modules):
+        for key in list(sys.modules):
+            if key == "sripple" or key.startswith("sripple."):
+                del sys.modules[key]
+        if case in ("missing", "partial", "failed"):
+            missing = "missing_sripple_test_dependency" if case == "failed" else "sripple"
+            with pytest.raises(ModuleNotFoundError) as exc:
+                _load_sripple()
+            assert exc.value.name == missing
+            assert "sripple" not in sys.modules and "sripple.marker" not in sys.modules
+        elif case == "installed":
+            installed = types.ModuleType("sripple")
+            sys.modules["sripple"] = installed
+            assert _load_sripple() is installed
+        else:
+            loaded = _load_sripple()
+            assert Path(loaded.__file__).parent == package
+            assert loaded.marker is sys.modules["sripple.marker"]
+            assert _load_sripple() is loaded
+        assert sys.path == []

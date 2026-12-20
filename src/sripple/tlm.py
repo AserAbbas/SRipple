@@ -65,13 +65,14 @@ import numpy as np
 import scipy.linalg as sla
 from numpy.polynomial.legendre import leggauss
 
+from . import modal_result as _modal_result
 from .control import checkpoint, contextual_task, controlled
-
-# Notebook helpers import this validator through tlm. Keep the re-export explicit.
-from .modal_result import ModalResult
-from .modal_result import _positive_gauge_length as _positive_gauge_length
 from .profile import SeabedProfile, complex_moduli
 from .provenance import run_metadata as build_run_metadata
+
+# Keep existing imports from tlm working for callers and notebook helpers.
+ModalResult = _modal_result.ModalResult
+_positive_gauge_length = _modal_result._positive_gauge_length
 
 __all__ = ["MeshOptions", "ModalResult", "compute_modes", "SENSORS", "ElasticReference", "elastic_reference",
            "convergence_check", "MeshLimitError", "legacy_search_band"]

@@ -183,9 +183,21 @@ def _burst_window(t, duration, center_time, record_duration):
     return u, window
 
 
-def _sample_waveform(kind, t, f, record_duration, sample_interval, center_time,
-                     frequency, duration, chirp_start, chirp_end, ormsby_corners, custom):
+@dataclass(frozen=True)
+class _SamplingGrid:
+    """Time samples in seconds and corresponding nonnegative FFT bins in Hz."""
+
+    time: np.ndarray
+    frequency: np.ndarray
+    record_duration: float
+    sample_interval: float
+
+
+def _sample_waveform(kind, grid, center_time, frequency, duration,
+                     chirp_start, chirp_end, ormsby_corners, custom):
     """Sample the requested pulse before peak normalization or band limiting."""
+    t, f = grid.time, grid.frequency
+    record_duration, sample_interval = grid.record_duration, grid.sample_interval
     n = len(t)
     tau = t - center_time
     parameters = {"center_time_s": float(center_time)}
@@ -408,9 +420,10 @@ def prepare_source(
     t = np.arange(n) * sample_interval
     f = np.fft.rfftfreq(n, sample_interval)
     periodic = kind == "sinusoid" or (kind == "custom" and bool(custom_periodic))
+    grid = _SamplingGrid(t, f, record_duration, sample_interval)
     raw, amplitude, parameters = _sample_waveform(
-        kind, t, f, record_duration, sample_interval, center_time, frequency,
-        duration, chirp_start, chirp_end, ormsby_corners, custom,
+        kind, grid, center_time, frequency, duration, chirp_start, chirp_end,
+        ormsby_corners, custom,
     )
     requested, spectrum = _force_spectrum(
         raw, t, f, kind, peak_force, sample_interval, frequency, record_duration, amplitude,

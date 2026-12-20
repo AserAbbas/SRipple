@@ -42,7 +42,9 @@ from .control import (
                     RunControl,
 )
 from .result_io import load_result, save_result
-from .version import __version__ as __version__
+from .version import __version__ as _package_version
+
+__version__ = _package_version
 
 __all__ += ["RunControl", "CalculationInterrupted", "CalculationCancelled", "CalculationTimeout", "save_result", "load_result"]
 

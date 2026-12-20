@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 import sripple as sr
+from sripple import continuum, control, modal_result, tlm, version
 
 
 @pytest.mark.parametrize("law", ["hysteretic", "kjartansson", "kelvin_voigt"])
@@ -40,3 +41,10 @@ def test_notebook_identity():
         assert b["metadata"]["sripple"]["expected_version"] == sr.__version__
         code = "".join("".join(c["source"]) for c in b["cells"] if c["cell_type"] == "code")
         assert "import sripple" in code and "import scholte_pm" not in code
+
+
+def test_compatibility_exports_match_their_definitions():
+    assert sr.__version__ == version.__version__
+    assert continuum.CalculationInterrupted is control.CalculationInterrupted
+    assert tlm.ModalResult is modal_result.ModalResult
+    assert tlm._positive_gauge_length is modal_result._positive_gauge_length

@@ -20,10 +20,13 @@ import numpy as np
 import scipy.linalg as la
 from scipy.optimize import root
 
-from .control import CalculationInterrupted as CalculationInterrupted
+from . import control as _control
 from .control import checkpoint, controlled
 from .profile import SeabedProfile, complex_speeds
 from .provenance import run_metadata
+
+# Preserve the historical continuum.CalculationInterrupted exception type.
+CalculationInterrupted = _control.CalculationInterrupted
 
 
 @dataclass(frozen=True)
