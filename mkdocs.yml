@@ -1,0 +1,40 @@
+site_name: SRipple
+site_description: Simulate seismic wave propagation on land and at the seabed.
+site_author: Aser Abbas
+repo_url: https://github.com/AserAbbas/SRipple
+edit_uri: ""
+docs_dir: guide
+use_directory_urls: false
+theme:
+  name: material
+  logo: docs/brand/sripple-icon.svg
+  favicon: docs/brand/sripple-icon.svg
+  palette:
+    primary: blue grey
+    accent: teal
+  features:
+    - content.code.copy
+    - navigation.top
+markdown_extensions:
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - attr_list
+  - toc:
+      permalink: true
+validation:
+  links:
+    anchors: warn
+    unrecognized_links: warn
+nav:
+  - Getting started: index.md
+  - Synthetic Simulation:
+      - Set up a model: docs/index.md
+      - Notebook controls: docs/NOTEBOOK_FUNCTIONS.md
+      - Export waveforms: WAVEFORM_EXPORT.md
+  - Wave propagation:
+      - Source and receiver conventions: docs/SIMULATION_NOTES.md
+      - Material damping: DAMPING_MODELS.md
+      - Radial forces: RADIAL_SOURCE.md
+      - Transverse forces: docs/LOVE_AND_TRANSVERSE.md
+  - Methods and citations: METHODS.md

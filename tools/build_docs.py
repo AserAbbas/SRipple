@@ -1,0 +1,57 @@
+"""Build the online user guide from the same files shipped with SRipple."""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def stage(source):
+    for folder in ["docs/brand", "examples", "verification/waveform_examples"]:
+        (source / folder).mkdir(parents=True, exist_ok=True)
+    for name in [
+        "DAMPING_MODELS.md", "RADIAL_SOURCE.md", "METHODS.md", "WAVEFORM_EXPORT.md",
+        "LICENSE.txt", "CITATION.cff", "CITATION.bib", "examples/synthetic_simulation.ipynb",
+        "verification/compare_material_laws.py", "verification/damping_models.csv",
+        "verification/damping_models.png", "docs/Preview.html", "docs/LOVE_AND_TRANSVERSE.md",
+        "docs/NOTEBOOK_FUNCTIONS.md", "docs/SIMULATION_NOTES.md",
+        "verification/waveform_examples/group_00_vertical_displacement.csv",
+        "docs/brand/sripple-icon.svg", "docs/brand/sripple.svg",
+    ]:
+        shutil.copyfile(ROOT / name, source / name)
+
+    intro = (ROOT / "docs/PYPI.md").read_text(encoding="utf-8")
+    intro = intro.replace("# SRipple\n", "# ![SRipple](docs/brand/sripple.svg)\n", 1)
+    intro = intro.replace(
+        "## Install and run the notebook",
+        "[Preview the simulation](docs/Preview.html) · "
+        "[Set up a model](docs/index.md) · [Methods and references](METHODS.md)\n\n"
+        "## Install and run the notebook",
+    )
+    (source / "index.md").write_text(intro, encoding="utf-8")
+
+    guide = (ROOT / "docs/README.md").read_text(encoding="utf-8")
+    guide = "# Synthetic Simulation\n" + guide.split("\n", 1)[1]
+    guide = guide.replace("../README.md#run-the-example",
+                          "../index.md#install-and-run-the-notebook")
+    (source / "docs/index.md").write_text(guide, encoding="utf-8")
+    export = source / "WAVEFORM_EXPORT.md"
+    export.write_text(export.read_text(encoding="utf-8").replace(
+        "](verification/waveform_examples)",
+        "](https://github.com/AserAbbas/SRipple/tree/main/verification/waveform_examples)",
+    ), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    target = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "site"
+    # MkDocs cleans its output directory. Never point it at an existing project.
+    if target.exists() and any(target.iterdir()):
+        raise SystemExit("Choose a new or empty folder for the documentation.")
+    with TemporaryDirectory() as temp:
+        tmp = Path(temp)
+        stage(tmp / "guide")
+        shutil.copyfile(ROOT / "mkdocs.yml", tmp / "mkdocs.yml")
+        subprocess.run([sys.executable, "-m", "mkdocs", "build", "--strict",
+                        "--site-dir", str(target)], cwd=tmp, check=True)
