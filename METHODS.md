@@ -4,7 +4,7 @@ SRipple calculates synthetic records from the response of the layered ground to 
 
 Cite the software version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.5.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25410573](https://doi.org/10.5281/zenodo.25410573)
+> Abbas, Aser (2026). *SRipple* (Version 0.5.1) [Computer software]. GitHub preview. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 Choose references by result. If you generated seismograms and computed a dispersion image, use the rows for those two results. Cite the mode-selection method only if you also used it.
 
@@ -12,7 +12,7 @@ Choose references by result. If you generated seismograms and computed a dispers
 | --- | --- |
 | [Synthetic records](#synthetic-waveform-generation) | [Kennett and Kerry (1979)](https://doi.org/10.1111/j.1365-246X.1979.tb06779.x) for reflections and transmissions and [Kennett (1980)](https://doi.org/10.1111/j.1365-246X.1980.tb04299.x) for integration to obtain seismograms. [Jiang et al. (2025), Eqs. 5 and 7](https://doi.org/10.1186/s40623-025-02164-2) describe the underlying impedance relations. |
 | [Material damping](#material-damping) and [water loading](#fluid-solid-coupling) | Cite the damping law you used. For a water layer, see [Carcione et al. (2018)](https://doi.org/10.1093/gji/ggy262) for the interface conditions and [Dong et al. (2021)](https://doi.org/10.3390/jmse9080840) for the free surface. |
-| [Dispersion image from an array](#dispersion-image) | [Zywicki and Rix (2005), Eqs. 12–13](https://doi.org/10.1061/%28ASCE%291090-0241%282005%29131%3A8%28970%29) for plane-wave beamforming. |
+| [Dispersion image from an array](#dispersion-image) | [Zywicki and Rix (2005), beamforming](https://doi.org/10.1061/%28ASCE%291090-0241%282005%29131%3A8%28970%29) for plane and cylindrical steering. |
 | [Theoretical Rayleigh curves on land](#theoretical-dispersion-and-attenuation) | [Bhaumik and Cox (2026)](https://arxiv.org/abs/2611.19591) for the solid thin-layer calculation. Their Eqs. 7–8 apply to [predominant-mode selection](#predominant-mode-selection) for vertical motion under a vertical force. |
 | [Scholte modes or sensor-specific coefficients](#sensor-specific-modal-coefficients) | Abbas (2026), SRipple, for the coupled water–solid implementation and extensions to pressure, radial motion, inline strain and inline excitation. |
 | [Wavefield decomposition](#wavefield-decomposition) | [Tokimatsu and Tamura (1995)](https://doi.org/10.3130/aijs.60.95_3) for the combined elastic body-wave term and [Wu et al. (2025)](https://doi.org/10.1093/gji/ggae367) for the contour interpretation. Identify the SRipple procedure used to separate P and SV contributions. |
@@ -56,7 +56,15 @@ For a vertical point force, SRipple weights each wavenumber by a Bessel function
 
 The image is calculated from the receiver records. A peak shows the speed that best aligns the recorded waves at that frequency. Several waves can contribute to the peak, especially near the source.
 
-- **Plane-wave dispersion image** — [Zywicki & Rix (2005), *Mitigation of near-field effects for seismic surface wave velocity estimation with cylindrical beamformers*](https://doi.org/10.1061/%28ASCE%291090-0241%282005%29131%3A8%28970%29), Eqs. 12–13. In `beamforming.py` the conventional plane-wave estimator uses one spectrum per receiver at each frequency, with optional amplitude normalization. The maximum gives an apparent velocity. The paper also describes a cylindrical estimator, which this function does not implement.
+[Zywicki and Rix (2005)](https://doi.org/10.1061/%28ASCE%291090-0241%282005%29131%3A8%28970%29) describe plane and cylindrical beamforming. At frequency $f$ and trial speed $c$, set $x_j=2\pi f r_j/c$ for positive horizontal source distance $r_j$. With the $e^{-i\omega t}$ convention, SRipple uses the phase $\phi_j=x_j$ for plane steering and $\phi_j=\arg H_0^{(1)}(x_j)$ for cylindrical steering. Step 6 uses cylindrical steering by default. Direct calls to `fdbf_power` retain the plane default for compatibility.
+
+$$
+P(f,c)=\left|\sum_j w_j A_j e^{-i\phi_j}\right|^2
+$$
+
+Here $A_j$ is the complex spectrum divided by its magnitude when normalization is on, or the original spectrum otherwise. Missing and zero samples do not contribute. SRipple applies $w_j=1$ by default or $w_j=\sqrt{r_j}$ with `IMAGE_WEIGHTING = "sqrt"`. Thus a trace at 80 m has twice the weight of one at 20 m. Steering removes phase only. The square-root option acts on individual traces before summation. Normalization of the plotted power at each frequency leaves the peak speed unchanged.
+
+The order-zero Hankel phase is a scalar reference for the image. It does not model every component of a point force or remove interference from body waves and other modes. The peak is an apparent speed. Neither setting changes the simulated records.
 
 <span id="modes-and-material-damping"></span>
 

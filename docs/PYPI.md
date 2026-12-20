@@ -2,12 +2,14 @@
 
 SRipple models seismic waves in horizontally layered elastic and viscoelastic media. Use the **Synthetic Simulation** notebook to define a soil profile, set the source and receiver positions, simulate waveforms, and inspect a dispersion image.
 
+Step 6 uses cylindrical steering by default. Set `IMAGE_STEERING = "plane"` to reproduce the earlier image. Choose `IMAGE_WEIGHTING = "sqrt"` to multiply each receiver by the square root of its horizontal distance from the source. The default `"none"` gives equal weights.
+
 ## Install and run the notebook
 
-Use an activated Python environment. Install the notebook dependencies along with SRipple.
+For this GitHub preview, extract the complete repository ZIP. In a fresh Python environment, open a terminal in the folder containing `pyproject.toml` and install the matching code and dependencies.
 
 ```sh
-python -m pip install "sripple[notebook]==0.5.0"
+python -m pip install ".[notebook]"
 ```
 
 In a writable folder, start Python and run the following to copy the bundled notebook. The command stops if the file already exists.
@@ -45,7 +47,7 @@ For calculations without the notebook, install the base package with `python -m 
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-Abbas, A. (2026). *SRipple* (Version 0.5.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25410573](https://doi.org/10.5281/zenodo.25410573)
+Abbas, A. (2026). *SRipple* (Version 0.5.1) [Computer software]. GitHub preview. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 The first notebook cell lists technical references for each calculation. SRipple is distributed under the [GNU General Public License, version 3 or later](https://www.gnu.org/licenses/gpl-3.0.html).
 

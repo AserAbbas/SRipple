@@ -568,8 +568,9 @@ def plot_waterfall(group,*,time_limits=None,position_limits=None,normalization='
     fig.tight_layout();return fig
 
 
-def plot_dispersion(group,frequencies,*,velocity_min=80.,velocity_max=600.,velocity_step=2.,modal=None,min_aperture_wavelengths=1.):
-    """Plot source-weighted array power and optional theoretical-mode overlays.
+def plot_dispersion(group,frequencies,*,velocity_min=80.,velocity_max=600.,velocity_step=2.,modal=None,min_aperture_wavelengths=1.,
+                    steering="plane",weighting="none",normalize_traces=True):
+    """Plot steered array power and optional theoretical-mode overlays.
     
     Parameters
     ----------
@@ -594,6 +595,12 @@ def plot_dispersion(group,frequencies,*,velocity_min=80.,velocity_max=600.,veloc
         Checked theoretical modes for the same model; Love for transverse
         sensors. Largest modal coefficient differs from array-image maximum.
         This image does not measure attenuation.
+    steering : {"plane", "cylindrical"}, optional
+        Phase alignment. The example notebook sets cylindrical explicitly.
+    weighting : {"none", "sqrt"}, optional
+        Unit weights or square root of source distance in metres.
+    normalize_traces : bool, optional
+        Normalize each spectrum to unit magnitude before weighting (default True).
     min_aperture_wavelengths : float, optional
         Default: 1.0.
         Minimum wavelengths across the receiver aperture for displayed image
@@ -611,7 +618,7 @@ def plot_dispersion(group,frequencies,*,velocity_min=80.,velocity_max=600.,veloc
     
     Notes
     -----
-    Source-weighted phase image, limited to the conservatively unaliased band.
+    Steered array power, limited to the conservatively unaliased band.
     """
     import matplotlib.pyplot as plt
 
@@ -632,10 +639,18 @@ def plot_dispersion(group,frequencies,*,velocity_min=80.,velocity_max=600.,veloc
         spectra=spectra*group['source_side'][index]
     if modal is not None and group.get('source_direction') in ('radial','vertical') and getattr(modal,'source_direction',None)!=group['source_direction']:
         raise ValueError('The modal reference must use the same source direction as the records.')
-    power=fdbf_power(spectra,r,f,v);raw_picks=pick_maximum(power,v)
+    power = fdbf_power(spectra, r, f, v, normalize_traces=normalize_traces,
+                       steering=steering, weighting=weighting)
+    raw_picks = pick_maximum(power, v)
+    weights = "√r weights" if weighting == "sqrt" else "unit weights"
+    amplitude = "phase only" if normalize_traces else "trace amplitudes"
+    subtitle = f"{steering.capitalize()} steering · {weights} · {amplitude}"
     picks,usable,cycles=ui._screen_image_picks(raw_picks,f,r,v,min_aperture_wavelengths)
     pick_info={'raw_picks_m_s': raw_picks,'pick_usable': usable,'aperture_wavelengths': cycles,
         'min_aperture_wavelengths': float(min_aperture_wavelengths),'aperture_m': float(np.ptp(r))}
+    pick_info.update(steering=steering, weighting=weighting,
+                     normalize_traces=normalize_traces, offset_m=r,
+                     receiver_weights=np.sqrt(r) if weighting == "sqrt" else np.ones_like(r, dtype=float))
     if not usable.all():
         ui.notice(f"Hidden {int((~usable).sum())} image maxima: fewer than {min_aperture_wavelengths:g} wavelengths across the array, or a maximum at a trial-velocity boundary. This display screen is not an uncertainty estimate.")
     maximum=np.nanmax(power,axis=1,keepdims=True)
@@ -653,7 +668,7 @@ def plot_dispersion(group,frequencies,*,velocity_min=80.,velocity_max=600.,veloc
                     if np.isfinite(speed):ax.axvline(speed,color='C0',alpha=.3,lw=1,label='Checked theoretical modes' if j==0 else None)
                 pred,_=modal.predominant(group['component'],group['gauge_length_m'])
                 if np.isfinite(pred[row]):ax.axvline(pred[row],color='C2',ls='--',label='Largest modal coefficient')
-        ax.set(xlabel='Trial phase speed (m/s)',ylabel='Normalized array power',xlim=(velocity_min,velocity_max),ylim=(0,1.05),title=group['label']+f' - single excited image frequency: {f[0]:g} Hz')
+        ax.set(xlabel='Trial phase speed (m/s)',ylabel='Normalized array power',xlim=(velocity_min,velocity_max),ylim=(0,1.05),title=f"{group['label']} · {f[0]:g} Hz\n{subtitle}")
         ax.legend(fontsize=8);ax.grid(alpha=.2);fig.tight_layout()
         ui.notice('Only one usable image frequency: showing array power versus trial velocity, not a broadband dispersion curve.')
         return fig,dict(frequency_hz=f,velocity_m_s=v,power=power,picks_m_s=picks,**pick_info)
@@ -664,7 +679,7 @@ def plot_dispersion(group,frequencies,*,velocity_min=80.,velocity_max=600.,veloc
         for j in range(modal.velocity.shape[1]):ax.plot(modal.frequency,modal.velocity[:,j],color='C0',alpha=.3,lw=1,label='Checked theoretical modes' if j==0 else None)
         pred,_=modal.predominant(group['component'],group['gauge_length_m'])
         ax.plot(modal.frequency,pred,'o',ms=3,color='C2',label='Largest modal coefficient (not image maximum)')
-    ax.set(xlabel='Frequency (Hz)',ylabel='Phase speed (m/s)',ylim=(velocity_min,velocity_max),title=group['label']+' - source-weighted dispersion image')
+    ax.set(xlabel='Frequency (Hz)',ylabel='Phase speed (m/s)',ylim=(velocity_min,velocity_max),title=f"{group['label']}\n{subtitle}")
     ax.legend(fontsize=8,loc='upper right')
     fig.colorbar(image,ax=ax,label='Power normalized at each frequency')
     fig.tight_layout()

@@ -7,37 +7,79 @@ import numpy as np
 __all__ = ["fdbf_power", "pick_maximum"]
 
 
+def _check_image_options(steering, weighting, normalize_traces):
+    for name, value, choices in (
+        ("IMAGE_STEERING", steering, ("cylindrical", "plane")),
+        ("IMAGE_WEIGHTING", weighting, ("none", "sqrt")),
+    ):
+        if not isinstance(value, str) or value not in choices:
+            raise ValueError(f"{name} must be {choices[0]!r} or {choices[1]!r}. Received {value!r}.")
+    if not isinstance(normalize_traces, (bool, np.bool_)):
+        raise ValueError("IMAGE_NORMALIZE_TRACES must be True or False.")
+
+
+def _steering_matrix(phase, steering):
+    if steering == "plane":
+        return np.exp(-1j * phase)
+    # Zywicki & Rix (2005), doi:10.1061/(ASCE)1090-0241(2005)131:8(970).
+    # With exp(-i omega t), outgoing displacement has the phase of H0^(1).
+    # Its unit conjugate cancels phase without imposing a geometric weight.
+    from scipy.special import j0, y0
+    h = j0(phase) + 1j * y0(phase)
+    return h.conj() / np.abs(h)
+
+
 def fdbf_power(spectra: np.ndarray, offsets: np.ndarray, frequencies: np.ndarray,
                velocities: np.ndarray, normalize_traces: bool = True,
-               min_receivers: int = 3) -> np.ndarray:
-    """Plane-wave steered power P(f, v) for spectra of shape (n_freq, n_offsets).
+               min_receivers: int = 3, *, steering: str = "plane",
+               weighting: str = "none") -> np.ndarray:
+    """Array power with one row per frequency and one column per trial speed.
 
-    Zero or non-finite traces are excluded (and, with ``normalize_traces``,
-    never divided by zero). A frequency is returned as a row of NaN, so that
-    ``pick_maximum`` reports it as missing, unless at least ``min_receivers``
-    usable traces remain at distinct offsets with nonzero aperture: with fewer,
-    there is no (or no unambiguous) inter-receiver phase gradient from which
-    to estimate a phase velocity.
+    The Python function preserves the historical plane-wave default. Step 6
+    of Synthetic Simulation selects cylindrical steering explicitly. Use
+    positive horizontal distances in metres for cylindrical steering or
+    square-root weighting. Supply spectra with shape (n_frequency, n_offset)
+    under the exp(-i omega t) time convention and speeds in m/s.
+
+    With normalize_traces=True, divide each usable complex spectrum by its
+    magnitude before applying receiver weights. Weighting 'none' uses one
+    per trace. 'sqrt' multiplies each trace by sqrt(distance in metres).
+    The result is the squared magnitude of the sum, without row scaling.
+    Missing and zero samples have zero contribution. Insufficient distinct
+    usable distances give a NaN row. Picks are apparent velocities.
     """
-    U = np.array(spectra, dtype=complex)
-    mag = np.abs(U)
-    valid = np.isfinite(U) & (mag > 0)
+    _check_image_options(steering, weighting, normalize_traces)
+    r = np.asarray(offsets, dtype=float)
+    f = np.asarray(frequencies, dtype=float)
+    v = np.asarray(velocities, dtype=float)
+    for name, axis in (("offsets", r), ("frequencies", f), ("velocities", v)):
+        if axis.ndim != 1 or not np.isfinite(axis).all():
+            raise ValueError(f"{name} must be a one-dimensional array of finite numbers.")
+    if np.any(v <= 0):
+        raise ValueError("Trial velocities must be positive in m/s.")
+    if (steering == "cylindrical" or weighting == "sqrt") and np.any(r <= 0):
+        raise ValueError("Cylindrical steering and sqrt weighting require positive source distances in m.")
+    if steering == "cylindrical" and np.any(f <= 0):
+        raise ValueError("Cylindrical steering needs positive frequencies in Hz. Exclude the DC bin.")
+    u = np.array(spectra, dtype=complex)
+    if u.shape != (f.size, r.size):
+        raise ValueError(f"spectra needs shape ({f.size}, {r.size}) for frequencies and offsets.")
+    mag = np.abs(u)
+    valid = np.isfinite(u) & np.isfinite(mag) & (mag > 0)
+    u[~valid] = 0
     if normalize_traces:
-        U = np.where(valid, U / np.where(valid, mag, 1.0), 0.0)
-    else:
-        U = np.where(valid, U, 0.0)
-    r = np.asarray(offsets, float)
-    P = np.full((len(frequencies), len(velocities)), np.nan)
-    for i, fi in enumerate(frequencies):
-        rv = np.unique(r[valid[i]])
-        if rv.size < max(int(min_receivers), 2) or np.ptp(rv) <= 0:
+        np.divide(u, mag, out=u, where=valid)
+    if weighting == "sqrt":
+        # Per-receiver amplitude weight. Pair weights are sqrt(r_i*r_j).
+        u *= np.sqrt(r)
+    power = np.full((f.size, v.size), np.nan)
+    for i, fi in enumerate(f):
+        if np.unique(r[valid[i]]).size < max(int(min_receivers), 2):
             continue
-        # Zywicki & Rix (2005), Eqs. 12-13 (METHODS.md), plane-wave case.
-        # A single spectrum vector gives rank-one power. Steering cancels
-        # exp(+i*k*r) under SRipple's sign convention, with k = 2*pi*f/v.
-        steer = np.exp(-1j * np.outer(2 * np.pi * fi / np.asarray(velocities), r))
-        P[i] = np.abs(steer @ U[i]) ** 2
-    return P
+        # Plane-wave sum: Zywicki & Rix (2005), Eqs. 12-13, rank-one form.
+        phase = np.outer(2 * np.pi * fi / v, r)
+        power[i] = np.abs(_steering_matrix(phase, steering) @ u[i]) ** 2
+    return power
 
 
 def pick_maximum(power: np.ndarray, velocities: np.ndarray) -> np.ndarray:

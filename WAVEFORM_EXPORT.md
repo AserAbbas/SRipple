@@ -1,6 +1,6 @@
 # Saving synthetic waveforms
 
-Open the [sample CSV](verification/waveform_examples/group_00_vertical_displacement.csv) or compare [all four formats](verification/waveform_examples). The example uses a 31-receiver simulation from version 0.5.0 with Kjartansson damping and a reference frequency of 20 Hz. Each trace has 400 samples at a 5 ms interval. The original NPZ and settings are included for comparison.
+Open the [sample CSV](verification/waveform_examples/group_00_vertical_displacement.csv) or compare [all four formats](verification/waveform_examples). The example uses a 31-receiver simulation from version 0.5.1 with Kjartansson damping and a reference frequency of 20 Hz. Each trace has 400 samples at a 5 ms interval. The original NPZ and settings are included for comparison.
 
 ## From the simulation notebook
 

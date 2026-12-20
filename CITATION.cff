@@ -8,7 +8,7 @@ authors:
     given-names: Aser
     orcid: "https://orcid.org/0000-0003-1462-8539"
     affiliation: "University of Rhode Island"
-version: "0.5.0"
-doi: "10.5281/zenodo.25410573"
+version: "0.5.1"
+doi: "10.5281/zenodo.25410572"
 repository-code: "https://github.com/AserAbbas/sripple"
 abstract: "Seismic wave modelling in layered elastic and viscoelastic media, including Scholte, Rayleigh and Love waves."

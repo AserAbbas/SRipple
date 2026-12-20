@@ -88,7 +88,7 @@ def test_radial_receiver_and_water_colour():
 def test_mode_credits_distinguish_land_water_and_sensors():
     import json
     dry, wet = model(), model(depth=10.)
-    doi_url = "https://doi.org/10.5281/zenodo.25410573"
+    doi_url = "https://doi.org/10.5281/zenodo.25410572"
     assert doi_url in ui.mode_citation(dry, 'vertical', 'uz')
     assert "Bhaumik and Cox" in ui.mode_citation(dry, 'vertical', 'uz')
     assert "Bhaumik" not in ui.mode_citation(dry, 'vertical', 'ux')

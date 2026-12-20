@@ -2,6 +2,10 @@
 
 Change the visible settings and run the edited cell before continuing. After changing the model or source, restart the kernel and run all cells. To change figures alone, start at Step 5.
 
+Step 6 uses cylindrical steering by default. Set `IMAGE_STEERING = "plane"` to reproduce the earlier image. Choose `IMAGE_WEIGHTING = "sqrt"` to multiply each receiver by the square root of its horizontal distance from the source. The default `"none"` gives equal weights.
+
+With `IMAGE_NORMALIZE_TRACES = True`, each nonzero spectrum has unit magnitude before weighting. In this case square-root weighting emphasizes distant receivers, including any noise they contain. To compensate approximately for cylindrical spreading in recorded amplitudes, use `False` with `"sqrt"`. This cannot correct material loss or separate interfering waves. Rerun Step 6 to update the image, then rerun the save step to export the new result. The waveform solver does not need to run again.
+
 ## Receiver layout in Step 2
 
 The cross-section shows each signed horizontal position once. The legend gives the receiver count for a single group. For multiple groups it gives the number of unique positions. If any group has different positions, the second panel lists every group with its own count in parentheses. Reading from top to bottom follows the group order in the input cell. All groups are at the same physical surface.

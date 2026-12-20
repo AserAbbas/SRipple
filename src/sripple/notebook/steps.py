@@ -170,14 +170,17 @@ def records(
 
 def images(
     SHOW_DISPERSION_IMAGES, simulation_result, IMAGE_VELOCITY_MIN_M_S, IMAGE_VELOCITY_MAX_M_S,
-    IMAGE_VELOCITY_STEP_M_S, modal_reference, IMAGE_MIN_APERTURE_WAVELENGTHS):
+    IMAGE_VELOCITY_STEP_M_S, modal_reference, IMAGE_MIN_APERTURE_WAVELENGTHS,
+    IMAGE_STEERING="cylindrical", IMAGE_WEIGHTING="none", IMAGE_NORMALIZE_TRACES=True):
     dispersion_outputs = []
     if SHOW_DISPERSION_IMAGES:
         for group in simulation_result["groups"]:
             output = sim.plot_dispersion(group, simulation_result["frequency_hz"],
                 velocity_min=IMAGE_VELOCITY_MIN_M_S, velocity_max=IMAGE_VELOCITY_MAX_M_S,
                 velocity_step=IMAGE_VELOCITY_STEP_M_S, modal=modal_reference,
-                min_aperture_wavelengths=IMAGE_MIN_APERTURE_WAVELENGTHS)
+                min_aperture_wavelengths=IMAGE_MIN_APERTURE_WAVELENGTHS,
+                steering=IMAGE_STEERING, weighting=IMAGE_WEIGHTING,
+                normalize_traces=IMAGE_NORMALIZE_TRACES)
             dispersion_outputs.append(output)
             if output is not None:
                 plt.show()
