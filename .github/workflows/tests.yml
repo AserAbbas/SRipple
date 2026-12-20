@@ -44,6 +44,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e ".[test]" "coverage>=7"
       - run: python -m pip check
+      - name: Verify the console command and the Python module entry point
+        run: |
+          sripple --version
+          sripple notebook --copy-only
+          python -m sripple notebook --copy-only
+          python -c "from pathlib import Path as P; original = P('examples/synthetic_simulation.ipynb').read_bytes(); assert all(P('synthetic_simulation'+suffix+'.ipynb').read_bytes() == original for suffix in ['', '_2'])"
       - if: env.MEASURE != 'true'
         run: python -m pytest tests -q -ra
       - if: env.MEASURE == 'true'

@@ -61,7 +61,7 @@ See [material damping](DAMPING_MODELS.md), [radial forces](RADIAL_SOURCE.md) and
 
 ### Run the optional notebook check
 
-Activate the Python environment where you installed SRipple with the `notebook` extra. The check runs a fresh copy of the installed example and compares the waveforms, frequencies, spectra and dispersion picks with the supplied reference. Your edited notebook stays unchanged.
+Activate the Python environment where you installed SRipple. The check runs a fresh copy of the installed example and compares the waveforms, frequencies, spectra and dispersion picks with the supplied reference. Your edited notebook stays unchanged.
 
 Choose **one** of the commands below. Run it in a writable folder. Each run needs a new output folder, so change `check-output` if that name already exists.
 
