@@ -13,11 +13,50 @@ SAMPLES = {
 }
 
 
+def combine_notebook_coverage(checkout, files):
+    """Map only byte-equivalent Python sources back to the tested checkout."""
+    from coverage import Coverage, CoverageData
+
+    src = (checkout / "src" / "sripple").resolve()
+    suite = Coverage(config_file=False)
+    suite.load()
+    data = suite.get_data()
+    expected = {p.resolve() for p in src.rglob("*.py")}
+    if not expected or {Path(p).resolve() for p in data.measured_files()} != expected:
+        raise RuntimeError("Test coverage is missing or does not match the checkout")
+    before = sum(len(data.lines(str(p)) or []) for p in expected)
+    if not before:
+        raise RuntimeError("The test suite did not exercise the checkout")
+    for f in files:
+        other = CoverageData(basename=str(f))
+        other.read()
+        mapped = {}
+        for filename in other.measured_files():
+            installed = Path(filename)
+            parts = installed.parts
+            # Match the installed package under site-packages, never by basename.
+            indices = [i for i, part in enumerate(parts) if part == "site-packages"]
+            if not indices:
+                raise RuntimeError(f"Unexpected kernel package path: {installed}")
+            source = (src.parent / Path(*parts[indices[-1]+1:])).resolve()
+            if source not in expected or source.read_text(encoding="utf-8") != installed.read_text(encoding="utf-8"):
+                raise RuntimeError(f"Source mismatch for {installed}")
+            if str(source) in mapped:
+                raise RuntimeError(f"Duplicate source path for {source}")
+            mapped[str(source)] = other.lines(filename) or []
+        if not mapped.get(str(src / "notebook" / "steps.py")):
+            raise RuntimeError(f"Notebook backend was not exercised in {f}")
+        data.add_lines(mapped)
+    suite.save()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output",type=Path,help="New output directory")
     parser.add_argument("--reference",type=Path,default=Path(__file__).resolve().parent/"python_reference",
                         help="Directory with the synthetic reference NPZ file. Defaults to the supplied Python 3.12 run.")
+    parser.add_argument("--coverage", action="store_true",
+                        help="Record package line hits inside the kernel (requires coverage.py).")
     options = parser.parse_args()
     dest = options.output.resolve()
     dest.mkdir(parents=True,exist_ok=False)
@@ -52,6 +91,14 @@ def main():
                  f"assert pathlib.Path(sripple.__file__).resolve() == pathlib.Path({str(package)!r})")
         book.cells.insert(0,nb.v4.new_code_cell(probe))
         book.cells.append(nb.v4.new_code_cell(f"np.savez({str(dest/(name+'.npz'))!r},"+expr+")"))
+        if options.coverage:
+            # A parent process tracer cannot see the separate Jupyter kernel.
+            cov_path = dest / (".coverage." + name)
+            book.cells.insert(0, nb.v4.new_code_cell(
+                "from coverage import Coverage as _Coverage\n"
+                f"_tracker = _Coverage(source=[{str(package.parent)!r}], "
+                f"data_file={str(cov_path)!r}, config_file=False)\n_tracker.start()"))
+            book.cells.append(nb.v4.new_code_cell("_tracker.stop()\n_tracker.save()"))
         def progress(cell,cell_index,**kw):
             if cell.cell_type=='code':
                 print(cell_index,end=' ',flush=True)
@@ -60,6 +107,18 @@ def main():
             runner.execute()
             figures=sum('image/png' in o.get("data",{}) for c in book.cells for o in c.get("outputs",[]))
             expected = dict(synthetic_simulation=5)
+            if options.coverage:
+                from coverage import CoverageData
+                hits = CoverageData(basename=str(cov_path))
+                hits.read()
+                steps = package.parent / "notebook" / "steps.py"
+                assert hits.lines(str(steps)), "No notebook backend lines were measured"
+            for filename in ("simulation_records.npz", "simulation_settings.json",
+                             "notebook_settings.json", "dispersion_group_0.npz",
+                             "profile.png", "geometry.png", "source.png",
+                             "waterfall_group_0.png", "dispersion_group_0.png"):
+                files = list((dest / "outputs").rglob(filename))
+                assert any(f.stat().st_size > 0 and "dry_comparison" not in f.parts for f in files), filename
             assert figures==expected[name], f"Expected {expected[name]} figures, got {figures}."
             print('figures',figures,'seconds',round(time.monotonic()-start,1),flush=True)
             case=report["cases"][name]={"figures":figures,"arrays":{}}

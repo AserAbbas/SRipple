@@ -47,8 +47,51 @@ jobs:
       - if: env.MEASURE != 'true'
         run: python -m pytest tests -q -ra
       - if: env.MEASURE == 'true'
+        name: Measure the suite and installed notebook
         run: |
           python -m coverage run --source=sripple -m pytest tests -q -ra
+          python -m coverage json -o suite.json
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/dist" .
+          python -m venv "$RUNNER_TEMP/kernel"
+          py="$RUNNER_TEMP/kernel/bin/python"
+          wheel=("$RUNNER_TEMP"/dist/sripple-*.whl)
+          test "${#wheel[@]}" -eq 1
+          "$py" -m pip install "${wheel[0]}[notebook]" "coverage>=7"
+          "$py" -m pip check
+          (
+            cd "$RUNNER_TEMP"
+            checker="$RUNNER_TEMP/kernel/share/sripple/verification/check_notebooks.py"
+            "$py" "$checker" notebook-run --coverage
+          )
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          from verification.check_notebooks import combine_notebook_coverage
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          sources = [temp / name / ".coverage.synthetic_simulation"
+                     for name in ("notebook-run",)]
+          combine_notebook_coverage(Path.cwd(), sources)
+          PY
+          python -m coverage json -o combined.json
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          a, b = [json.loads(Path(f).read_text()) for f in ("suite.json", "combined.json")]
+          assert a["files"].keys() == b["files"].keys()
+          for name, stats in a["files"].items():
+              after = b["files"][name]
+              assert stats["summary"]["num_statements"] == after["summary"]["num_statements"]
+              assert set(stats["executed_lines"]) <= set(after["executed_lines"])
+          count = a["totals"]["covered_lines"]
+          merged = b["totals"]["covered_lines"]
+          size = b["totals"]["num_statements"]
+          summary = f"Suite {count}/{size} · notebook added {merged-count} · combined {merged}/{size}"
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              print(summary, end="\n\n", file=f)
+          PY
           python -m coverage xml
           python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
           python -m coverage report | tail -1
