@@ -4,10 +4,10 @@ import warnings
 
 import numpy as np
 import pytest
-import sripple as sr
 
-from sripple.notebook import simulation as sim
+import sripple as sr
 from sripple.notebook import helpers as ui
+from sripple.notebook import simulation as sim
 
 
 def ricker(**settings):
@@ -21,7 +21,7 @@ def notices(monkeypatch, source, *, distance=20., loss=.02, law="hysteretic"):
     monkeypatch.setattr(ui, "notice", lambda text, kind: shown.append((text, kind)))
     p = sr.SeabedProfile.from_arrays([], [200.], [400.], [1800.], ds=[loss], dp=[loss],
                                      damping_model=law, reference_frequency_hz=20.)
-    groups = [dict(type="vertical_displacement", x_m=[distance])]
+    groups = [{"type": "vertical_displacement", "x_m": [distance]}]
     messages = sim.sampling_notes(p, groups, source)
     assert messages == [item[0] for item in shown]
     return " ".join(t for t, kind in shown if kind == "warning")

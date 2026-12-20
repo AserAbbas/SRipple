@@ -6,6 +6,7 @@ face-referenced SH interfaces, Cauchy residues and independent code comparisons.
 import numpy as np
 import pytest
 from scipy.optimize import root
+
 import sripple as pm
 from sripple import love
 
@@ -15,7 +16,7 @@ def mud():
 
 
 def edt(loss=False):
-    kw=dict(dp=[.025,.04,.01],ds=[.025,.04,.01]) if loss else {}
+    kw={'dp': [.025,.04,.01],'ds': [.025,.04,.01]} if loss else {}
     return pm.SeabedProfile.from_arrays([5,3],[250,150,350],[500,300,700],[1800]*3,**kw)
 
 
@@ -29,7 +30,7 @@ def analytic_path(profile,f,seed,steps=400,signed_q=False):
     for fraction in np.linspace(0,1,steps+1)[1:]:
         mu=layer.density*layer.vs**2*(1-2j*layer.ds*fraction)
         muh=hs.density*hs.vs**2*(1-2j*hs.ds*fraction);base=value
-        def equation(x):
+        def equation(x, base=base, mu=mu, muh=muh):
             trial=base*(1+complex(*x)) if not signed_q else base+max(abs(seed),1.)*complex(*x)
             if signed_q:
                 q=trial;k=np.sqrt(q*q+hs.density*w*w/muh+0j)
@@ -139,6 +140,7 @@ def test_tight_long_offset_transverse_integral_and_explicit_damping_defaults():
 
 def test_resolved_exclusions_are_exported_and_unresolved_paths_remain_blocked(tmp_path,monkeypatch):
     import json
+
     from sripple.notebook import helpers as ui
     monkeypatch.setattr(ui,'notice',lambda *args,**kwargs:None)
     r=pm.compute_love_modes(mud(),[34.])

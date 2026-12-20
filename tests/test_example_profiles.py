@@ -1,13 +1,59 @@
 """Check the actual editable inputs, including the four original test geometries."""
+import ast
 import json
 import subprocess
 import sys
 from pathlib import Path
+
 import matplotlib.pyplot as plt
 import pytest
-from sripple.notebook import session as guide, steps
+
+from sripple.notebook import session as guide
+from sripple.notebook import steps
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+
+def _profile_inputs(source):
+    """Read literal settings, including the notebook's dict(key=value) rows."""
+    def value(node):
+        if isinstance(node, ast.List):
+            return [value(item) for item in node.elts]
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dict":
+            assert not node.args and all(pair.arg for pair in node.keywords)
+            return {pair.arg: ast.literal_eval(pair.value) for pair in node.keywords}
+        return ast.literal_eval(node)
+
+    settings = {}
+    for stmt in ast.parse(source).body:
+        assert isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
+        name = stmt.targets[0]
+        assert isinstance(name, ast.Name) and name.id not in settings
+        settings[name.id] = value(stmt.value)
+    return settings
+
+
+def test_profile_input_reader_rejects_calls():
+    with pytest.raises(ValueError):
+        _profile_inputs("LAYERS = [dict(vs=compute_velocity())]")
+
+
+def _run_profile_cell(cells, ns, inputs):
+    # Verify the actual notebook wiring as well as its displayed values.
+    cell = next(s for s in cells if "state.start('profile'" in s)
+    start, assignment, finish = ast.parse(cell).body
+    assert ast.unparse(start.value) == "state.start('profile', globals())"
+    call = assignment.value
+    assert ast.unparse(call.func) == "steps.simulation_profile"
+    assert [item.id for item in assignment.targets[0].elts] == ["profile", "profile_figure"]
+    assert [arg.id for arg in call.args] == [*inputs, "SHOW_DENSITY_PANEL"]
+    assert not call.keywords and ast.unparse(finish.value.func) == "state.finish"
+    assert [ast.unparse(arg) for arg in finish.value.args[:2]] == ["'profile'", "globals()"]
+    tracked = ast.literal_eval(finish.value.args[2])
+    assert tracked.split() == list(inputs)
+    ns["state"].start("profile", ns)
+    ns["profile"], ns["profile_figure"] = steps.simulation_profile(*(ns[arg.id] for arg in call.args))
+    ns["state"].finish("profile", ns, tracked)
 
 
 @pytest.mark.parametrize("case,vs,water", [
@@ -20,18 +66,18 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 def test_model_from_visible_rows(case, vs, water, tmp_path):
     book = json.loads((EXAMPLES/"synthetic_simulation.ipynb").read_text(encoding="utf8"))
     cells = ["".join(c["source"]) for c in book["cells"]]
-    ns = dict(state=guide.Session("profile run"), steps=steps, SHOW_DENSITY_PANEL=True)
-    exec(next(s for s in cells if s.startswith("# USER PROFILE INPUTS")), ns)
+    inputs = _profile_inputs(next(s for s in cells if s.startswith("# USER PROFILE INPUTS")))
+    ns = {**inputs, "state": guide.Session("profile run"), "SHOW_DENSITY_PANEL": True}
     if case != "submerged":
         ns["WATER_DEPTH_M"] = water
     if case == "edited":
         ns["LAYERS"][0]["vs"] = vs[0]
     if case in ("halfspace", "one_layer"):
-        soft = dict(vs=200., vp=400., density=1800., dp=.02, ds=.02)
-        stiff = dict(vs=400., vp=800., density=2000., dp=.02, ds=.02)
+        soft = {"vs": 200., "vp": 400., "density": 1800., "dp": .02, "ds": .02}
+        stiff = {"vs": 400., "vp": 800., "density": 2000., "dp": .02, "ds": .02}
         ns["LAYERS"] = [] if case == "halfspace" else [dict(thickness=10., **soft)]
         ns["HALFSPACE"] = soft if case == "halfspace" else stiff
-    exec(next(s for s in cells if "state.start('profile'" in s), ns)
+    _run_profile_cell(cells, ns, inputs)
     plt.close(ns["profile_figure"])
     model = ns["profile"]
     assert [m.vs for m in (*model.layers, model.halfspace)] == vs
@@ -100,5 +146,7 @@ assert package.marker is sys.modules["sripple.marker"]
 assert _load_sripple() is package
 '''
     code = loader + "\nbefore = list(sys.path)\n" + probe + "\nassert sys.path == before"
-    subprocess.run([sys.executable, "-I", "-S", "-c", code],
+    script = tmp_path / "check_loader.py"
+    script.write_text(code, encoding="utf-8")
+    subprocess.run([sys.executable, "-I", "-S", str(script)],
                    cwd=tmp_path if case == "root" else examples, check=True)

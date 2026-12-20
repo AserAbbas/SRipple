@@ -1,16 +1,15 @@
 """Independent SH/Love and transverse point-force verification."""
 import numpy as np
 import pytest
-from scipy.linalg import expm
 from scipy.integrate import quad
+from scipy.linalg import expm
+
 import sripple as pm
-from sripple.love import _surface_state,_elastic_phase,_elastic_roots
-from sripple.synthetics import _TransverseKernel
 from sripple.notebook import simulation as sim
 
 
 def profile(wet=False,loss=None):
-    kw={} if loss is None else dict(dp=loss,ds=loss)
+    kw={} if loss is None else {'dp': loss,'ds': loss}
     return pm.SeabedProfile((pm.Layer(10,200,400,1800,**kw),),pm.HalfSpace(400,800,2000,**kw),pm.Water(10) if wet else None)
 
 
@@ -117,10 +116,10 @@ def test_love_repeated_frequencies_shapes_and_depth_boundary_conditions():
 
 
 def test_transverse_angular_projectors_and_static_cerruti_limit():
-    from scipy.special import j0,j1
+    from scipy.special import j0, j1
     for x in (.01,1.,5.):
-        longitudinal=quad(lambda t:np.sin(t)**2*np.cos(x*np.cos(t)),0,2*np.pi,epsabs=1e-12)[0]/(2*np.pi)
-        transverse=quad(lambda t:np.cos(t)**2*np.cos(x*np.cos(t)),0,2*np.pi,epsabs=1e-12)[0]/(2*np.pi)
+        longitudinal=quad(lambda t, x=x: np.sin(t)**2*np.cos(x*np.cos(t)),0,2*np.pi,epsabs=1e-12)[0]/(2*np.pi)
+        transverse=quad(lambda t, x=x: np.cos(t)**2*np.cos(x*np.cos(t)),0,2*np.pi,epsabs=1e-12)[0]/(2*np.pi)
         assert longitudinal==pytest.approx(j1(x)/x,rel=1e-11)
         assert transverse==pytest.approx(j0(x)-j1(x)/x,rel=1e-11)
     p=pm.SeabedProfile((),pm.HalfSpace(200,400,1800));damping=.02
@@ -144,7 +143,7 @@ def test_transverse_tighter_range_checks_and_vertical_legacy_path():
 
 def test_transverse_source_sensor_validation_cache_derivatives_and_exports(tmp_path):
     p=profile(True,loss=.02);s=pm.prepare_source('sinusoid',frequency=8);cache=sim.ResponseCache()
-    groups=[dict(label='Transverse',type='transverse_displacement',x_m=[-30,-20,20,30])]
+    groups=[{'label': 'Transverse','type': 'transverse_displacement','x_m': [-30,-20,20,30]}]
     with pytest.raises(ValueError):sim.run_simulation(p,groups,s)
     a=sim.run_simulation(p,groups,s,source_direction='transverse',cache=cache)
     np.testing.assert_array_equal(a['groups'][0]['traces'][:,0],a['groups'][0]['traces'][:,-1])
@@ -184,8 +183,9 @@ def test_love_plots_share_selected_rank_and_export_roundtrip(tmp_path,monkeypatc
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
+
     from sripple.notebook import helpers as ui
-    from sripple.plotting import plot_love_modes,plot_love_shapes
+    from sripple.plotting import plot_love_modes, plot_love_shapes
     monkeypatch.setattr(ui,'notice',lambda *args,**kwargs:None)
     result=pm.compute_love_modes(profile(loss=.02),[5.,10.,20.])
     fig=plot_love_modes(result)
@@ -201,7 +201,7 @@ def test_love_plots_share_selected_rank_and_export_roundtrip(tmp_path,monkeypatc
     with pytest.raises(FileExistsError):ui.export_love(result,tmp_path)
     shape=pm.love_mode_shape(result,frequency_index=1)
     fig=plot_love_shapes([shape]);assert all(ax.yaxis_inverted() for ax in fig.axes);plt.close(fig)
-    for kwargs in [dict(mode_index=-1),dict(frequency_index=-1),dict(mode_index=2.5),dict(max_depth=2.)]:
+    for kwargs in [{'mode_index': -1},{'frequency_index': -1},{'mode_index': 2.5},{'max_depth': 2.}]:
         with pytest.raises(ValueError):pm.love_mode_shape(result,**kwargs)
 
 
@@ -209,6 +209,7 @@ def test_single_frequency_and_absent_love_modes_plot_without_empty_mesh():
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
+
     from sripple.plotting import plot_love_modes
     single=pm.compute_love_modes(profile(loss=.02),[20.])
     fig=plot_love_modes(single);assert len(fig.axes[2].patches)==single.velocity.shape[1];plt.close(fig)
@@ -221,7 +222,7 @@ def test_fast_cap_cutoff_count_against_independent_boundary_equation():
     frequencies=[4.,12.,25.];result=pm.compute_love_modes(p,frequencies)
     for i,f in enumerate(frequencies):
         w=2*np.pi*f;grid=np.linspace(w/450,w/180,1201)
-        def traction(k):return independent_sh(p,k,w,0,return_traction=True).real
+        def traction(k, w=w):return independent_sh(p,k,w,0,return_traction=True).real
         values=np.array([traction(k) for k in grid]);idx=np.flatnonzero(values[:-1]*values[1:]<0)
         roots=np.array([brentq(traction,grid[j],grid[j+1],xtol=1e-14) for j in idx])[::-1]
         assert len(roots)==int(result.accepted[i].sum())

@@ -2,10 +2,19 @@
 import numpy as np
 import pytest
 from scipy.optimize import brentq
-from sripple import (AccuracyOptions, AccuracyError, HalfSpace, Layer, Water,
-                        SeabedProfile, MeshOptions, compute_modes, compute_modes_auto)
+
+from sripple import (
+    AccuracyError,
+    AccuracyOptions,
+    HalfSpace,
+    MeshOptions,
+    SeabedProfile,
+    Water,
+    compute_modes,
+    compute_modes_auto,
+)
 from sripple.adaptive import _compare_modes
-from sripple.tlm import ModalResult, MeshLimitError, _assemble
+from sripple.tlm import MeshLimitError, ModalResult, _assemble
 
 
 def rayleigh(vs, vp):

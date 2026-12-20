@@ -2,8 +2,18 @@
 import numpy as np
 import pytest
 
-from sripple import (SeabedProfile, MeshOptions, compute_modes, vertical_green, synthetic_vertical_records,
-                        hankel_amplitude, ricker_spectrum, to_time_domain, fdbf_power, pick_maximum)
+from sripple import (
+    MeshOptions,
+    SeabedProfile,
+    compute_modes,
+    fdbf_power,
+    hankel_amplitude,
+    pick_maximum,
+    ricker_spectrum,
+    synthetic_vertical_records,
+    to_time_domain,
+    vertical_green,
+)
 from sripple.exact import water_stiffness
 
 HS = SeabedProfile.from_arrays([20.0], [300, 300], [1700, 1700], [1900, 1900])

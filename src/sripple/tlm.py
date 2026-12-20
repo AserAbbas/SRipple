@@ -55,20 +55,22 @@ The solver does not search independently for leaky modes.
 """
 from __future__ import annotations
 
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Iterable, Optional
 
-import warnings
-
 import numpy as np
 import scipy.linalg as sla
 from numpy.polynomial.legendre import leggauss
 
+from .control import checkpoint, contextual_task, controlled
+
+# Notebook helpers import this validator through tlm. Keep the re-export explicit.
+from .modal_result import ModalResult
+from .modal_result import _positive_gauge_length as _positive_gauge_length
 from .profile import SeabedProfile, complex_moduli
-from .modal_result import ModalResult, _positive_gauge_length
-from .control import controlled, checkpoint, contextual_task
 from .provenance import run_metadata as build_run_metadata
 
 __all__ = ["MeshOptions", "ModalResult", "compute_modes", "SENSORS", "ElasticReference", "elastic_reference",
@@ -458,7 +460,7 @@ def _solve_one(sys_: _System, f: float, vmin: float, vmax: float, amplitudes: bo
     v = w / kr
     att = np.zeros(len(idx))
     st = np.ones(len(idx), bool)
-    diag = dict(eig_solves=1, rejected_steps=0, max_ratio=0.0, n_elastic=len(idx), near_real_discarded=discarded)
+    diag = {"eig_solves": 1, "rejected_steps": 0, "max_ratio": 0.0, "n_elastic": len(idx), "near_real_discarded": discarded}
     if not amplitudes:
         return v, None, att, st, diag
     return v, _amplitudes(sys_, VR[:, idx], VL[:, idx], B, kr, source_direction), att, st, diag
@@ -580,7 +582,7 @@ def _solve_damped(sys_e: _System, sys_d: _System, f: float, vmin: float, vmax: f
     Ad, Bd = sys_d.operator(w), -sys_d.K2
     lam0, R, L, discarded, gap = selection if selection is not None else _elastic_selection(sys_e, f, vmin, vmax)
     n = len(lam0)
-    diag = dict(ramp_reuses=0, eig_solves=0 if selection is not None else 1, rejected_steps=0, max_ratio=0.0, n_elastic=n, near_real_discarded=discarded)
+    diag = {"ramp_reuses": 0, "eig_solves": 0 if selection is not None else 1, "rejected_steps": 0, "max_ratio": 0.0, "n_elastic": n, "near_real_discarded": discarded}
     if n == 0:
         return (np.zeros(0), ({s: np.zeros(0) for s in SENSORS} if amplitudes else None), np.zeros(0),
                 np.zeros(0, bool), diag)
@@ -800,7 +802,7 @@ def legacy_search_band(profile: SeabedProfile) -> dict:
     vmax = halfspace.vs - 1 m/s. From 0.1.8 the default admits slower modes and
     modes up to 1e-8 below the half-space Vs, so mode counts and column indices
     can differ from 0.1.7 at some frequencies."""
-    return dict(vmin_factor=0.7, vmax=profile.halfspace.vs - 1.0)
+    return {"vmin_factor": 0.7, "vmax": profile.halfspace.vs - 1.0}
 
 
 @controlled
@@ -1108,8 +1110,8 @@ def convergence_check(profile: SeabedProfile, frequencies: Iterable[float], mesh
     nf = len(f)
     mesh = _resolve_mesh(profile, f, mesh)
     base = compute_modes(profile, f, mesh, vmin_factor, vmax, amplitudes=False, damping=damping)
-    out = {"frequency": f, "base": dict(n_dof=base.n_dof, n_elastic=base.diagnostics["n_elastic"].copy(),
-                                        n_failed=base.diagnostics["n_failed"].copy())}
+    out = {"frequency": f, "base": {"n_dof": base.n_dof, "n_elastic": base.diagnostics["n_elastic"].copy(),
+                                        "n_failed": base.diagnostics["n_failed"].copy()}}
     epw_w = mesh.water_elements_per_wavelength or mesh.elements_per_wavelength
     variants = {
         "elements_x1.5": replace(mesh, elements_per_wavelength=1.5 * mesh.elements_per_wavelength,
@@ -1146,9 +1148,9 @@ def convergence_check(profile: SeabedProfile, frequencies: Iterable[float], mesh
                 e_abs[i] = float(np.max(np.abs(bb.imag - aa.imag)))
         n_failed = r.diagnostics["n_failed"].copy()
         mx = lambda a: float(np.nanmax(a)) if np.isfinite(a).any() else np.nan
-        out[name] = dict(n_dof=r.n_dof, max_rel_kr=e_re, max_rel_alpha_over_k=e_im, max_abs_alpha=e_abs,
-                         compared=compared, unmatched=unmatched, extra=extra, n_failed=n_failed,
-                         max_rel_kr_all=mx(e_re), max_rel_alpha_over_k_all=mx(e_im), max_abs_alpha_all=mx(e_abs))
+        out[name] = {"n_dof": r.n_dof, "max_rel_kr": e_re, "max_rel_alpha_over_k": e_im, "max_abs_alpha": e_abs,
+                         "compared": compared, "unmatched": unmatched, "extra": extra, "n_failed": n_failed,
+                         "max_rel_kr_all": mx(e_re), "max_rel_alpha_over_k_all": mx(e_im), "max_abs_alpha_all": mx(e_abs)}
         ok_all &= bool(n_failed.sum() == 0 and unmatched.sum() == 0)
         total_compared += int(compared.sum())
     out["valid"] = bool(ok_all and total_compared > 0)

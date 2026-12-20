@@ -7,6 +7,7 @@ the buried layer; it does not use library kernels.
 import numpy as np
 import pytest
 from scipy.linalg import expm
+
 import sripple as pm
 
 
@@ -84,6 +85,7 @@ def test_unranked_roots_plot_and_export(tmp_path,monkeypatch):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
+
     from sripple.notebook import helpers as ui
     monkeypatch.setattr(ui,'notice',lambda *args,**kwargs:None)
     r=pm.compute_love_modes(high_loss(),[71.,72.,73.])

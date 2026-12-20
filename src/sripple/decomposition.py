@@ -6,15 +6,16 @@ the choice of contours and the scope of the elastic comparison.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import warnings
+from dataclasses import dataclass
+
 import numpy as np
 from scipy import special
 from scipy.special import jv, k0, roots_legendre
 
-from .control import checkpoint, controlled
 from .continuum import solve_continuum_modes
-from .exact import _wave_bases, _vsqrt
+from .control import checkpoint, controlled
+from .exact import _vsqrt, _wave_bases
 from .profile import complex_speeds
 from .tlm import compute_modes
 
@@ -412,7 +413,7 @@ def _elastic_poles(profile, w, r, k, total, base, rtol):
             z = np.r_[z,-z.conj()]
             dx = np.minimum(delta, .1*abs(z.real))
             with np.errstate(all='ignore'):
-                def residue(d):
+                def residue(d, z=z):
                     return .25j*z*d*(green(z+d)-green(z-d))
                 coarse, fine = residue(dx), residue(dx*.5)
                 ok = np.isfinite(fine) & (abs(coarse-fine)<.001*abs(fine))

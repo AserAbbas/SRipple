@@ -1,14 +1,15 @@
 """Material-law checks independent of the implementation of complex_moduli."""
 
 import warnings
-import numpy as np
-from scipy.optimize import brentq
-import pytest
-import sripple as sr
-from sripple.profile import complex_moduli
 
+import numpy as np
+import pytest
+from scipy.optimize import brentq
+
+import sripple as sr
 from sripple.notebook import helpers as ui
 from sripple.notebook import steps as steps
+from sripple.profile import complex_moduli
 
 
 def make(law="kelvin_voigt", *, loss=.02, ref=20., layered=False):
@@ -91,18 +92,18 @@ def test_kelvin_love_and_transverse():
         a, b = [sr.compute_love_modes(m, [f]) for m in (p,h)]
         assert np.isfinite(a.velocity).any()
         np.testing.assert_allclose(a.complex_wavenumber,b.complex_wavenumber,rtol=1e-9)
-        options = dict(source_direction="transverse",components="ut",rtol=1e-4)
+        options = {"source_direction": "transverse","components": "ut","rtol": 1e-4}
         y = [sr.synthetic_sensor_records(m,[f],[10.,15.],**options)["ut"] for m in (p,h)]
         np.testing.assert_allclose(*y, rtol=1e-9)
 
 
 def test_notebook_and_cache(monkeypatch):
-    a = ui.make_profile([],dict(vp=400,vs=200,density=1800,ds=.02,dp=.02),
+    a = ui.make_profile([],{"vp": 400,"vs": 200,"density": 1800,"ds": .02,"dp": .02},
                         water_depth_m=None,damping_model="kelvin_voigt",reference_frequency_hz=20)
     from matplotlib import pyplot as plt
     monkeypatch.setattr(plt, "show", lambda: None)
     b, figure = steps.simulation_profile(
-        [], dict(vp=400,vs=200,density=1800,ds=.02,dp=.02),
+        [], {"vp": 400,"vs": 200,"density": 1800,"ds": .02,"dp": .02},
         None, 1500., 1000., "per_material", .02, "kelvin_voigt", 20., None, 15., True)
     plt.close(figure)
     assert a == b == make()
@@ -121,7 +122,7 @@ def test_low_frequency_kelvin_vertical_grid():
         [6., 8.], [250., 130., 350.], [1600., 1520., 1750.], [1900., 1700., 1950.],
         dp=[.005, .006, .003], ds=[.03, .04, .015], water_depth=10.,
         damping_model="kelvin_voigt", reference_frequency_hz=20.)
-    args = dict(components="uz", rtol=1e-4, max_refine=10, strict=True, return_info=True)
+    args = {"components": "uz", "rtol": 1e-4, "max_refine": 10, "strict": True, "return_info": True}
     r = np.arange(20., 80.01, 2.)
     small, info = synthetic_sensor_records(p, [.5], r, max_samples=2_000_000, **args)
     large, _ = synthetic_sensor_records(p, [.5], r, max_samples=5_000_000, **args)

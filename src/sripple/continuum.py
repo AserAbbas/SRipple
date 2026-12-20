@@ -13,13 +13,16 @@ coefficients, or material-parameter uncertainty. Accepted roots require a
 small boundary residual, limited correction and separation from other seeds.
 """
 from __future__ import annotations
-from dataclasses import dataclass, field, asdict
-from typing import Optional
+
+from dataclasses import asdict, dataclass, field
+
 import numpy as np
 import scipy.linalg as la
 from scipy.optimize import root
+
+from .control import CalculationInterrupted as CalculationInterrupted
+from .control import checkpoint, controlled
 from .profile import SeabedProfile, complex_speeds
-from .control import controlled, checkpoint, CalculationInterrupted
 from .provenance import run_metadata
 
 
@@ -172,7 +175,7 @@ def _layer_fields(data,depths):
 
 def _layer_data(material,k,w,traction_scale,damping):
     down,up,q=_basis(material,k,w,traction_scale,damping)
-    vp,vs=complex_speeds(material,damping);mu=material.density*vs*vs
+    _vp,vs=complex_speeds(material,damping);mu=material.density*vs*vs
     data=(down,up,q,material.thickness,k,mu,2*mu*k*k-material.density*w*w,traction_scale,np.ones(4))
     ends=_layer_fields(data,[0.,material.thickness]);normalization=np.max(np.abs(ends),axis=(0,1))
     if not np.isfinite(normalization).all() or np.any(normalization==0):
@@ -233,7 +236,7 @@ def _scales(G):
 def _one_root(profile,guess,w,damping,options,radius):
     initial=_boundary(profile,guess,w,damping);left,right=_scales(initial)
     def matrix(k):return left[:,None]*_boundary(profile,k,w,damping)*right
-    initial_sign,initial_log=np.linalg.slogdet(matrix(guess))
+    _initial_sign,initial_log=np.linalg.slogdet(matrix(guess))
     if not np.isfinite(initial_log):
         singular=la.svdvals(matrix(guess),check_finite=False)
         residual=float(singular[-1]/singular[0])
@@ -483,7 +486,7 @@ def mode_shape(result,frequency_index,mode_index,depths=None,*,max_depth=None,sa
         if m<n:
             field[selected]=_layer_fields(bases[m],zz)@coeff[4*m:4*m+4]
         else:
-            down,up,q=hs
+            down,_up,q=hs
             field[selected]=(np.exp(-zz[:,None]*q)*coeff[4*n:4*n+2])@down.T
     amplitude=float(np.max(np.sqrt(np.abs(field[:,0])**2+np.abs(field[:,1])**2)))
     if not np.isfinite(amplitude) or amplitude==0:raise ContinuumError('Zero or non-finite displacement shape')

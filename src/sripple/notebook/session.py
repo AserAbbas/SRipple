@@ -1,8 +1,10 @@
 """Run order, input checks and output settings shared by SRipple examples."""
-from pathlib import Path
-import json
 import hashlib
+import json
+from pathlib import Path
+
 import numpy as np
+
 from . import helpers as ui
 
 
@@ -62,7 +64,7 @@ class Session:
         custom = settings.pop("custom_source", None)
         if custom and settings.get("SOURCE_KIND") == "custom":
             settings["custom_source"] = "See exported force samples. Keep the notebook to reproduce the custom function."
-        data = dict(sripple=sripple.__version__, settings=settings)
+        data = {"sripple": sripple.__version__, "settings": settings}
         (Path(folder)/"notebook_settings.json").write_text(
             json.dumps(data, default=_plain, indent=2, ensure_ascii=False), encoding="utf-8")
 

@@ -1,8 +1,16 @@
 """Fixed-seed random passive stacks checked by a separate PDE integration."""
 import numpy as np
 import pytest
-from sripple import Layer,HalfSpace,Water,SeabedProfile,compute_modes_auto,vertical_green
-from _state_space_reference import continuum_root,green,modal_amplitudes
+from _state_space_reference import continuum_root, green, modal_amplitudes
+
+from sripple import (
+    HalfSpace,
+    Layer,
+    SeabedProfile,
+    Water,
+    compute_modes_auto,
+    vertical_green,
+)
 
 
 def random_model(seed):

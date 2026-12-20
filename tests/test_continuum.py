@@ -1,14 +1,26 @@
 """Continuum roots, physical shapes and failure guards against independent oracles."""
-from dataclasses import replace
 import numpy as np
 import pytest
-from scipy.optimize import brentq
-from scipy.linalg import svdvals
-from sripple import (SeabedProfile,HalfSpace,Water,Layer,compute_modes,ContinuumOptions,
-    solve_continuum_modes,verify_modes,ContinuumError,mode_shape,displacement_snapshot,
-    RunControl,CalculationCancelled)
-from sripple.continuum import _boundary,_water_terms
 from _state_space_reference import boundary as state_boundary
+from scipy.linalg import svdvals
+from scipy.optimize import brentq
+
+from sripple import (
+    CalculationCancelled,
+    ContinuumError,
+    ContinuumOptions,
+    HalfSpace,
+    Layer,
+    RunControl,
+    SeabedProfile,
+    Water,
+    compute_modes,
+    displacement_snapshot,
+    mode_shape,
+    solve_continuum_modes,
+    verify_modes,
+)
+from sripple.continuum import _boundary, _water_terms
 
 
 def rayleigh(vs,vp):
@@ -142,7 +154,7 @@ def test_cancellation_is_not_swallowed():
         solve_continuum_modes(p,[10.],[.3],control=RunControl(cancel=lambda:True))
 
 
-@pytest.mark.parametrize('options',[dict(residual_tolerance=0),dict(max_relative_shift=1),dict(branch_fraction=.5),dict(max_evaluations=1),dict(max_unknowns=2.5)])
+@pytest.mark.parametrize('options',[{'residual_tolerance': 0},{'max_relative_shift': 1},{'branch_fraction': .5},{'max_evaluations': 1},{'max_unknowns': 2.5}])
 def test_invalid_options(options):
     with pytest.raises(ValueError):ContinuumOptions(**options)
 
@@ -157,7 +169,12 @@ def test_invalid_root_inputs(frequencies,guesses):
 def test_plotting_uses_relative_components_and_same_modal_values(tmp_path):
     matplotlib=pytest.importorskip('matplotlib');matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    from sripple.plotting import plot_mode_shapes,plot_displacement,plot_continuum_comparison
+
+    from sripple.plotting import (
+        plot_continuum_comparison,
+        plot_displacement,
+        plot_mode_shapes,
+    )
     p=reversal();modal=compute_modes(p,[10.,20.]);reference=verify_modes(modal)
     shape=mode_shape(reference,1,0)
     figures=[]
@@ -165,7 +182,7 @@ def test_plotting_uses_relative_components_and_same_modal_values(tmp_path):
         fig=plot_mode_shapes([shape]);figures.append(fig)
         np.testing.assert_array_equal(fig.axes[0].lines[0].get_xdata(),abs(shape.uz))
         np.testing.assert_array_equal(fig.axes[1].lines[0].get_xdata(),abs(shape.ux))
-        fig,x,ux,uz=plot_displacement(shape);figures.append(fig)
+        fig,_x,ux,uz=plot_displacement(shape);figures.append(fig)
         assert np.isfinite(ux).all() and np.isfinite(uz).all()
         fig=plot_continuum_comparison(modal,reference);figures.append(fig)
         np.testing.assert_array_equal(fig.axes[0].lines[1].get_ydata(),reference.velocity[:,0])

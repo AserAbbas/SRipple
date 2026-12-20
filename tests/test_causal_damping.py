@@ -1,15 +1,25 @@
 """Analytical and end-to-end checks for optional causal constant-Q materials."""
 from dataclasses import replace
+
 import numpy as np
 import pytest
 from scipy.integrate import quad
 from scipy.optimize import brentq
-from sripple import SeabedProfile,compute_modes,MeshOptions,elastic_reference,ElasticReferenceCache,save_result,load_result
-from sripple.profile import complex_moduli,complex_speeds
-from sripple.exact import vertical_green,synthetic_vertical_records
-from sripple.synthetics import synthetic_sensor_records
-from sripple.love import compute_love_modes,sh_surface_green,love_mode_shape
+
+from sripple import (
+    ElasticReferenceCache,
+    MeshOptions,
+    SeabedProfile,
+    compute_modes,
+    elastic_reference,
+    load_result,
+    save_result,
+)
 from sripple.continuum import solve_continuum_modes
+from sripple.exact import synthetic_vertical_records, vertical_green
+from sripple.love import compute_love_modes, love_mode_shape, sh_surface_green
+from sripple.profile import complex_moduli, complex_speeds
+from sripple.synthetics import synthetic_sensor_records
 
 
 def profile(loss=.03,ref=20.):
@@ -21,7 +31,7 @@ def profile(loss=.03,ref=20.):
 def test_published_phase_velocity_attenuation_and_quality_factor(loss,f):
     p=profile(loss);m=p.at_frequency(f).halfspace
     gamma=np.arctan(2*loss)/np.pi
-    vp,vs=complex_speeds(m);k=2*np.pi*f/vs
+    _vp,vs=complex_speeds(m);k=2*np.pi*f/vs
     expected=200*(f/20)**gamma
     assert np.isclose(2*np.pi*f/k.real,expected,rtol=2e-14)
     assert np.isclose(k.imag,np.tan(np.pi*gamma/2)*2*np.pi*f/expected,rtol=3e-14,atol=1e-14)
@@ -38,14 +48,14 @@ def test_kramers_kronig_compliance_integral(loss):
     def integrand(u):
         if u==1:return 1-beta
         return (1-u**(2-2*beta))/(1-u*u)
-    integral,error=quad(integrand,0,1,weight='alg',wvar=(beta-1,0),epsabs=2e-11,epsrel=2e-11)
+    integral,_error=quad(integrand,0,1,weight='alg',wvar=(beta-1,0),epsabs=2e-11,epsrel=2e-11)
     mu=complex_moduli(profile(loss).at_frequency(13.).halfspace)[1];compliance=1/mu
     predicted=2/np.pi*compliance.imag*integral
     assert np.isclose(compliance.real,predicted,rtol=2e-10)
 
-@pytest.mark.parametrize('kwargs',[dict(damping_model='unknown'),dict(damping_model='kjartansson'),
-    dict(damping_model='kjartansson',reference_frequency_hz=0),dict(damping_model='kjartansson',reference_frequency_hz=True),
-    dict(damping_model='kjartansson',reference_frequency_hz=np.nan)])
+@pytest.mark.parametrize('kwargs',[{'damping_model': 'unknown'},{'damping_model': 'kjartansson'},
+    {'damping_model': 'kjartansson','reference_frequency_hz': 0},{'damping_model': 'kjartansson','reference_frequency_hz': True},
+    {'damping_model': 'kjartansson','reference_frequency_hz': np.nan}])
 def test_invalid_options(kwargs):
     with pytest.raises(ValueError):SeabedProfile.from_arrays([], [200],[400],[1800],**kwargs)
 

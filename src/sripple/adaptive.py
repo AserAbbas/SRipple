@@ -10,14 +10,21 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 from typing import Iterable, Optional
+
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from .profile import SeabedProfile
-from .control import controlled, checkpoint, CalculationInterrupted
-from .provenance import run_metadata as build_run_metadata
 from .cache import ElasticReferenceCache
-from .tlm import MeshOptions, ModalResult, MeshLimitError, compute_modes, _check_frequencies
+from .control import CalculationInterrupted, checkpoint, controlled
+from .profile import SeabedProfile
+from .provenance import run_metadata as build_run_metadata
+from .tlm import (
+    MeshLimitError,
+    MeshOptions,
+    ModalResult,
+    _check_frequencies,
+    compute_modes,
+)
 
 __all__ = ["AccuracyOptions", "AccuracyError", "compute_modes_auto"]
 
@@ -208,15 +215,15 @@ def _compare_modes(
             and (not amplitudes or amp_error <= options.amplitude_rtol)
             and range_ok
         )
-    return dict(
-        frequency_ok=okay,
-        counts_equal=counts_equal,
-        compared=compared,
-        max_relative_velocity=velocity,
-        max_attenuation_tolerance_ratio=alpha_ratio,
-        max_absolute_attenuation=alpha_abs,
-        max_relative_amplitude=amplitude,
-    )
+    return {
+        "frequency_ok": okay,
+        "counts_equal": counts_equal,
+        "compared": compared,
+        "max_relative_velocity": velocity,
+        "max_attenuation_tolerance_ratio": alpha_ratio,
+        "max_absolute_attenuation": alpha_abs,
+        "max_relative_amplitude": amplitude,
+    }
 
 
 def _pml_depth(mesh: MeshOptions) -> float:
@@ -346,16 +353,16 @@ def _compute_band(
             reference=reference,
         )
         solve_history.append(
-            dict(
-                settings=result.run_metadata["settings"],
-                n_dof=result.n_dof,
-                n_failed=result.diagnostics["n_failed"].copy(),
-                near_real_discarded=result.diagnostics["near_real_discarded"].copy(),
-                sparse_used=result.diagnostics["sparse_used"].copy(),
-                sparse_fallback=result.diagnostics["sparse_fallback"].copy(),
-                sparse_fallback_reason=result.diagnostics["sparse_fallback_reason"].copy(),
-                sparse_stages=result.diagnostics["sparse_stages"].copy(),
-            )
+            {
+                "settings": result.run_metadata["settings"],
+                "n_dof": result.n_dof,
+                "n_failed": result.diagnostics["n_failed"].copy(),
+                "near_real_discarded": result.diagnostics["near_real_discarded"].copy(),
+                "sparse_used": result.diagnostics["sparse_used"].copy(),
+                "sparse_fallback": result.diagnostics["sparse_fallback"].copy(),
+                "sparse_fallback_reason": result.diagnostics["sparse_fallback_reason"].copy(),
+                "sparse_stages": result.diagnostics["sparse_stages"].copy(),
+            }
         )
         if result.diagnostics["n_failed"].any() and work[0] < accuracy.max_solver_calls:
             calls += 1
@@ -376,16 +383,16 @@ def _compute_band(
                 reference=reference,
             )
             solve_history.append(
-                dict(
-                    settings=result.run_metadata["settings"],
-                    n_dof=result.n_dof,
-                    n_failed=result.diagnostics["n_failed"].copy(),
-                    near_real_discarded=result.diagnostics["near_real_discarded"].copy(),
-                    sparse_used=result.diagnostics["sparse_used"].copy(),
-                    sparse_fallback=result.diagnostics["sparse_fallback"].copy(),
-                    sparse_fallback_reason=result.diagnostics["sparse_fallback_reason"].copy(),
-                    sparse_stages=result.diagnostics["sparse_stages"].copy(),
-                )
+                {
+                    "settings": result.run_metadata["settings"],
+                    "n_dof": result.n_dof,
+                    "n_failed": result.diagnostics["n_failed"].copy(),
+                    "near_real_discarded": result.diagnostics["near_real_discarded"].copy(),
+                    "sparse_used": result.diagnostics["sparse_used"].copy(),
+                    "sparse_fallback": result.diagnostics["sparse_fallback"].copy(),
+                    "sparse_fallback_reason": result.diagnostics["sparse_fallback_reason"].copy(),
+                    "sparse_stages": result.diagnostics["sparse_stages"].copy(),
+                }
             )
         cache[key] = result
         last = result
@@ -438,17 +445,17 @@ def _compute_band(
     except CalculationInterrupted as error:
         if last is not None:
             last.diagnostics = dict(last.diagnostics)
-            last.diagnostics["accuracy"] = dict(
-                converged=False,
-                frequency_converged=np.zeros(len(f), bool),
-                reason=str(error),
-                solver_calls=calls,
-                tolerances=asdict(accuracy),
-                history=history,
-                last_comparisons=latest,
-                amplitudes_checked=amplitudes,
-                solve_history=solve_history,
-            )
+            last.diagnostics["accuracy"] = {
+                "converged": False,
+                "frequency_converged": np.zeros(len(f), bool),
+                "reason": str(error),
+                "solver_calls": calls,
+                "tolerances": asdict(accuracy),
+                "history": history,
+                "last_comparisons": latest,
+                "amplitudes_checked": amplitudes,
+                "solve_history": solve_history,
+            }
         error.result = last
         raise
     except (MeshLimitError, _WorkLimit, np.linalg.LinAlgError, FloatingPointError) as error:
@@ -457,24 +464,24 @@ def _compute_band(
     success = bool(converged.all())
     if last is not None:
         last.diagnostics = dict(last.diagnostics)
-        last.diagnostics["accuracy"] = dict(
-            converged=success,
-            frequency_converged=converged,
-            reason=reason,
-            solver_calls=calls,
-            tolerances=asdict(accuracy),
-            history=history,
-            last_comparisons=latest,
-            amplitudes_checked=amplitudes,
-            solve_history=solve_history,
-            final_mesh=asdict(last.diagnostics["mesh"]),
-            elastic_speed_upper_bound=(
+        last.diagnostics["accuracy"] = {
+            "converged": success,
+            "frequency_converged": converged,
+            "reason": reason,
+            "solver_calls": calls,
+            "tolerances": asdict(accuracy),
+            "history": history,
+            "last_comparisons": latest,
+            "amplitudes_checked": amplitudes,
+            "solve_history": solve_history,
+            "final_mesh": asdict(last.diagnostics["mesh"]),
+            "elastic_speed_upper_bound": (
                 last.diagnostics["effective_vmax_by_frequency"].copy()
                 if profile.frequency_dependent
                 else profile.halfspace.vs * (1 - 1e-8)
             ),
-            cutoff_relative_guard=1e-8,
-        )
+            "cutoff_relative_guard": 1e-8,
+        }
     if not success and (strict or last is None):
         raise AccuracyError("Automatic accuracy was not established: " + reason, last)
     return last
@@ -588,25 +595,25 @@ def _merge_bands(
         reason = reason_override
     diag["n_dof"] = max(r.n_dof for _, r in parts)
     diag["mesh"] = parts[0][1].diagnostics["mesh"] if len(parts) == 1 else None
-    diag["accuracy"] = dict(
-        converged=complete,
-        frequency_converged=okay,
-        reason=reason,
-        solver_calls=work[0],
-        tolerances=asdict(accuracy),
-        amplitudes_checked=amplitudes,
-        bands=records,
-        band_index=band_index,
-        history=history,
-        last_comparisons=latest,
-        final_mesh=records[0].get("final_mesh") if len(parts) == 1 else None,
-        elastic_speed_upper_bound=(
+    diag["accuracy"] = {
+        "converged": complete,
+        "frequency_converged": okay,
+        "reason": reason,
+        "solver_calls": work[0],
+        "tolerances": asdict(accuracy),
+        "amplitudes_checked": amplitudes,
+        "bands": records,
+        "band_index": band_index,
+        "history": history,
+        "last_comparisons": latest,
+        "final_mesh": records[0].get("final_mesh") if len(parts) == 1 else None,
+        "elastic_speed_upper_bound": (
             diag["effective_vmax_by_frequency"].copy()
             if profile.frequency_dependent
             else profile.halfspace.vs * (1 - 1e-8)
         ),
-        cutoff_relative_guard=1e-8,
-    )
+        "cutoff_relative_guard": 1e-8,
+    }
     metadata = build_run_metadata(
         profile,
         "compute_modes_auto",

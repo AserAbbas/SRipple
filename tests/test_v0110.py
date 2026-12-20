@@ -2,12 +2,19 @@
 import numpy as np
 import pytest
 from scipy.optimize import brentq, linear_sum_assignment
-from sripple import (SeabedProfile, HalfSpace, MeshOptions, compute_modes, legacy_search_band,
-                        __version__)
 
-REV = dict(thickness=[6, 8], vs=[250, 130, 350], vp=[1600, 1520, 1750], density=[1900, 1700, 1950])
-EDT2 = dict(thickness=[5, 3], vs=[250, 150, 350], vp=[500, 300, 700], density=[1800] * 3,
-            dp=[.025, .04, .01], ds=[.025, .04, .01])
+from sripple import (
+    HalfSpace,
+    MeshOptions,
+    SeabedProfile,
+    __version__,
+    compute_modes,
+    legacy_search_band,
+)
+
+REV = {"thickness": [6, 8], "vs": [250, 130, 350], "vp": [1600, 1520, 1750], "density": [1900, 1700, 1950]}
+EDT2 = {"thickness": [5, 3], "vs": [250, 150, 350], "vp": [500, 300, 700], "density": [1800] * 3,
+            "dp": [.025, .04, .01], "ds": [.025, .04, .01]}
 REFERENCE = MeshOptions(pml_first_length=0.0625, pml_growth=1.0625, n_pml=230)
 
 
@@ -73,7 +80,7 @@ def test_valid_damped_mode_above_elastic_vs():
     np.testing.assert_allclose(k, exact, rtol=1e-6)
     assert np.all(r.velocity[:, 0] > 200.0) and r.above_cutoff[:, 0].all()
     assert not r.weakly_decaying()[:, 0].any()
-    v, j = r.predominant("uz", exclude=r.weakly_decaying())
+    v, _j = r.predominant("uz", exclude=r.weakly_decaying())
     np.testing.assert_allclose(v, r.velocity[:, 0])
 
 
@@ -100,7 +107,7 @@ def test_cutoff_flags_and_exclusion_mask():
     assert np.array_equal(r.above_cutoff, np.isfinite(r.velocity) & (r.velocity >= 350.0))
     assert np.array_equal(r.near_cutoff(0.01), np.isfinite(g) & (g <= 0.01))
     assert r.above_cutoff.any()
-    v_ex, j_ex = r.predominant("uz", exclude=r.above_cutoff)
+    v_ex, _j_ex = r.predominant("uz", exclude=r.above_cutoff)
     assert np.all(v_ex < 350.0)
     c = r.predominant_confidence("uz", relative_tolerance=0.01, exclude=r.above_cutoff)
     np.testing.assert_array_equal(c["velocity"], v_ex)
@@ -113,7 +120,7 @@ def test_cutoff_flags_and_exclusion_mask():
 def test_legacy_search_band_reproduces_017_rule():
     p = SeabedProfile.from_arrays(**EDT2)
     kw = legacy_search_band(p)
-    assert kw == dict(vmin_factor=0.7, vmax=349.0)
+    assert kw == {"vmin_factor": 0.7, "vmax": 349.0}
     r = compute_modes(p, [29.0], **kw)
     v = r.velocity[np.isfinite(r.velocity)]
     assert v.max() < 350.0 and len(v) == 2     # 0.1.7 reported 2 modes at 29 Hz

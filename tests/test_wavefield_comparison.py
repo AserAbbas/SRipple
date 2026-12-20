@@ -1,6 +1,7 @@
 """Numerical and interface checks for the layered decomposition."""
 import numpy as np
 import pytest
+
 import sripple as sr
 from sripple import decomposition as dc
 

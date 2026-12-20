@@ -1,7 +1,9 @@
 """Causal material conventions, search policies, diagnostics and sensor inputs."""
 from dataclasses import replace
+
 import numpy as np
 import pytest
+
 import sripple as pm
 from sripple.profile import complex_moduli
 
@@ -49,7 +51,7 @@ def test_bound_policy_and_replay(reverse, tmp_path):
 
 @pytest.mark.parametrize("model", ["kjartansson"])
 def test_reference_speeds_and_bulk_loss(model, tmp_path):
-    args = dict(vs=200., vp=400., density=1800., dp=.12, ds=.4)
+    args = {"vs": 200., "vp": 400., "density": 1800., "dp": .12, "ds": .4}
     with pytest.raises(ValueError, match="not passive"):
         pm.HalfSpace(**args)
     with pytest.raises(ValueError, match="not passive"):

@@ -3,15 +3,17 @@ import json
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
 import sripple as sr
+
 EXAMPLES = Path(__file__).resolve().parents[1]/"examples"
-from sripple.notebook import session as guide
 from sripple.notebook import helpers as ui
+from sripple.notebook import session as guide
 from sripple.notebook import simulation as sim
 
 
@@ -39,7 +41,7 @@ def test_editable_settings_and_notebook_credit(name):
 
 
 def test_stale_state_and_failed_rerun():
-    ns={"groups":[dict(x=np.array([1.,2.]))],"scale":"linear"}
+    ns={"groups":[{"x": np.array([1.,2.])}],"scale":"linear"}
     run=guide.Session("solve plot save")
     run.start("solve",ns)
     run.finish("solve",ns,"groups")
@@ -65,11 +67,11 @@ def test_grid_reports_field(bad):
 
 def test_actionable_input_errors():
     with pytest.raises(ValueError,match="Half-space.*ratio"):
-        ui.make_profile([],dict(vs=200,vp=400,density=1800,ds=2),water_depth_m=None)
+        ui.make_profile([],{"vs": 200,"vp": 400,"density": 1800,"ds": 2},water_depth_m=None)
     with pytest.raises(ValueError,match="Half-space.*thickness"):
-        ui.make_profile([],dict(thickness=4,vs=200,vp=400,density=1800),water_depth_m=None)
+        ui.make_profile([],{"thickness": 4,"vs": 200,"vp": 400,"density": 1800},water_depth_m=None)
     with pytest.raises(ValueError,match="Receiver group 1.*x_m"):
-        sim.receiver_groups(None,[dict(type="vertical_displacement")])
+        sim.receiver_groups(None,[{"type": "vertical_displacement"}])
     with pytest.raises(ValueError,match="100 Hz.*decrease sample_interval"):
         sr.prepare_source("ricker",record_duration=2,sample_interval=.005,max_frequency=100)
     with pytest.raises(ValueError,match="FIGURE_DPI"):
@@ -80,8 +82,8 @@ def test_display_controls_never_modify_trace_data(tmp_path):
     t=np.arange(20)*.005
     data=np.sin(t[:,None]*60)*np.array([[1.,2.,3.]])
     original=data.copy()
-    g=dict(x_m=np.array([2.,4.,6.]),time_s=t,traces=data,label="Vertical",
-           unit="m",component="uz",type="vertical_displacement")
+    g={"x_m": np.array([2.,4.,6.]),"time_s": t,"traces": data,"label": "Vertical",
+           "unit": "m","component": "uz","type": "vertical_displacement"}
     with pytest.raises(ValueError,match="TIME_LIMITS_S"):
         sim.plot_waterfall(g,time_limits=(1,2))
     a=sim.plot_waterfall(g,normalization="trace")

@@ -2,8 +2,7 @@
 import numpy as np
 import pytest
 
-from sripple import SeabedProfile, compute_modes, vertical_green, hankel_amplitude
-from sripple.exact import seabed_impedance
+from sripple import SeabedProfile, compute_modes, hankel_amplitude, vertical_green
 
 CASES = {
     "reversal_wet": SeabedProfile.from_arrays([6, 8], [250, 130, 350], [1600, 1520, 1750], [1900, 1700, 1950], water_depth=10),

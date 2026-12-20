@@ -2,7 +2,13 @@
 import numpy as np
 import pytest
 
-from sripple import SeabedProfile, compute_modes, synthetic_vertical_records, fdbf_power, pick_maximum
+from sripple import (
+    SeabedProfile,
+    compute_modes,
+    fdbf_power,
+    pick_maximum,
+    synthetic_vertical_records,
+)
 
 
 @pytest.mark.slow

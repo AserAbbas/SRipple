@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Cooperative progress, cancellation and elapsed-time limits."""
+import time
 from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
 from functools import wraps
 from inspect import signature
 from threading import RLock
-import time
+
 import numpy as np
 
 _active = ContextVar('sripple_control', default=None)
@@ -71,15 +72,18 @@ class RunControl:
             self.check()
 
     def snapshot(self):
-        return dict(max_seconds=self.max_seconds,elapsed_seconds=self.elapsed_seconds,
-                    eigenproblems=self.eigenproblems,deadline_kind='cooperative between numerical stages')
+        return {'max_seconds': self.max_seconds,'elapsed_seconds': self.elapsed_seconds,
+                    'eigenproblems': self.eigenproblems,'deadline_kind': 'cooperative between numerical stages'}
 
 def current_control():return _active.get()
 
 def checkpoint(phase=None,**fields):
     control=_active.get()
     if control is not None:
-        control.notify(phase,**fields) if phase else control.check()
+        if phase:
+            control.notify(phase, **fields)
+        else:
+            control.check()
 
 @contextmanager
 def using_control(control):

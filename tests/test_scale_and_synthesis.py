@@ -1,10 +1,12 @@
 """Regressions for mesh scaling, damping and inverse transform handling."""
 
 import warnings
+
 import numpy as np
 import pytest
+
 import sripple as sr
-from sripple import tlm, exact, synthetics
+from sripple import exact, synthetics, tlm
 
 
 def profile(scale=1.0, wet=False, loss=0.0):

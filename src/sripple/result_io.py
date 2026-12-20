@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Versioned result archives: JSON plus numeric NPZ arrays, never pickle."""
-from dataclasses import asdict,is_dataclass
-from pathlib import Path
 import json
+from dataclasses import asdict, is_dataclass
+from pathlib import Path
+
 import numpy as np
-from .profile import _material_types,Water,SeabedProfile
+
+from .profile import SeabedProfile, Water, _material_types
 
 _SCHEMA=1
 
@@ -55,7 +57,7 @@ def save_result(result,path,*,overwrite=False):
         raise TypeError(f'Unsupported archive value: {type(value).__name__}')
     content={name:encode(getattr(result,name)) for name in
              ['frequency','velocity','amplitude','n_dof','attenuation','tracking_ok','elastic_rank','diagnostics','run_metadata']}
-    manifest=dict(format='sripple.result',schema_version=2 if result.profile.frequency_dependent else _SCHEMA,profile=encode(asdict(result.profile)),content=content)
+    manifest={'format': 'sripple.result','schema_version': 2 if result.profile.frequency_dependent else _SCHEMA,'profile': encode(asdict(result.profile)),'content': content}
     text=json.dumps(manifest,allow_nan=False,separators=(',',':'))
     with Path(path).open('wb' if overwrite else 'xb') as stream:
         np.savez_compressed(stream,manifest=np.array(text),**arrays)
@@ -78,7 +80,7 @@ def load_result(path):
     -----
     Read the documented numeric/JSON archive with allow_pickle=False.
     """
-    from .tlm import ModalResult,MeshOptions
+    from .tlm import MeshOptions, ModalResult
     with np.load(path,allow_pickle=False) as archive:
         manifest=json.loads(str(archive['manifest'].item()))
         if manifest.get('format') not in ('sripple.result', 'seisripple.result', 'scholte_pm.result') or manifest.get('schema_version') not in (1,2):

@@ -1,5 +1,6 @@
 import pytest
-from sripple import SeabedProfile, Layer, HalfSpace
+
+from sripple import HalfSpace, Layer, SeabedProfile
 
 
 def test_from_arrays_roundtrip():
@@ -8,9 +9,9 @@ def test_from_arrays_roundtrip():
     assert p.vs_min == 150
 
 
-@pytest.mark.parametrize("bad", [dict(thickness=-1, vs=100, vp=1500, density=1800),
-                                 dict(thickness=1, vs=100, vp=110, density=1800),
-                                 dict(thickness=1, vs=100, vp=1500, density=0)])
+@pytest.mark.parametrize("bad", [{"thickness": -1, "vs": 100, "vp": 1500, "density": 1800},
+                                 {"thickness": 1, "vs": 100, "vp": 110, "density": 1800},
+                                 {"thickness": 1, "vs": 100, "vp": 1500, "density": 0}])
 def test_invalid_layers_rejected(bad):
     with pytest.raises(ValueError):
         Layer(**bad)

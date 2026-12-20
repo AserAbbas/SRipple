@@ -1,7 +1,4 @@
 """Presentation helpers for Synthetic Simulation."""
-from pathlib import Path
-from dataclasses import asdict
-from datetime import datetime, timezone
 import csv
 import hashlib
 import html
@@ -10,6 +7,9 @@ import json
 import os
 import sys
 import warnings
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
 from uuid import uuid4
 
 import numpy as np
@@ -176,7 +176,7 @@ def make_profile(layers, halfspace, *, water_depth_m, water_sound_speed_m_s=1500
         Explicit dp/ds must lie in [0, .5). Resolved storage speeds must satisfy
         dp >= (4/3)*(vs/vp)**2*ds for nonnegative bulk-modulus loss.
     """
-    from sripple import Water, SeabedProfile
+    from sripple import SeabedProfile, Water
     from sripple.profile import _material_types
     Layer, HalfSpace = _material_types(damping_model)
     if damping_mode not in ['per_material','uniform','elastic']:
@@ -304,7 +304,7 @@ def run_modes(profile, frequencies_hz, *, max_seconds=180., cache=None, amplitud
     ModalResult
         Arrays shaped (frequency, local elastic rank), with diagnostics.
     """
-    from sripple import compute_modes, compute_modes_auto, MeshOptions, RunControl
+    from sripple import MeshOptions, RunControl, compute_modes, compute_modes_auto
     if not isinstance(accuracy_checks, (bool, np.bool_)):
         raise ValueError('accuracy_checks must be True or False')
     progress=_Progress('Modal accuracy checks' if accuracy_checks else 'Modal preview - accuracy checks OFF')
@@ -734,8 +734,8 @@ def plot_modal_results(result,sensor='uz',gauge_length_m=None,*,allow_unchecked=
     starts = {item['branch_id'] for item in (tracking or {}).get('seed_starts', [])}
     start_points = {(item['upper_hz'],item['branch_id']) for item in (tracking or {}).get('seed_starts', [])}
     for j, x, v, a, name in _segments(result,max_modes,mode_order):
-        style=dict(color=palette[j%len(palette)],ls=('-', '--', '-.', ':')[(j//len(palette))%4],
-                   lw=1.3,alpha=.9,label=name if j<nm else '_extra',marker='.' if len(x)==1 or (mode_order=='speed' and not tracking) else None)
+        style={'color': palette[j%len(palette)],'ls': ('-', '--', '-.', ':')[(j//len(palette))%4],
+                   'lw': 1.3,'alpha': .9,'label': name if j<nm else '_extra','marker': '.' if len(x)==1 or (mode_order=='speed' and not tracking) else None}
         if mode_order=='speed' and not tracking:
             style['ls']='None'
         axes[0].plot(x,v,**style)
@@ -1181,7 +1181,8 @@ def elastic_reference_plot(profile,frequencies_hz,max_seconds=180.,*,accuracy_ch
         Elastic phase speeds; attenuation is not validated.
     """
     import matplotlib.pyplot as plt
-    try:from disba import PhaseDispersion
+    try:
+        from disba import PhaseDispersion
     except ImportError as error:raise ImportError('This optional comparison requires disba. Install the package test extra, or set RUN_ELASTIC_REFERENCE=False.') from error
     elastic=profile.elastic();checked=run_modes(elastic,frequencies_hz,max_seconds=max_seconds,amplitudes=False,accuracy_checks=accuracy_checks,preview_mesh=preview_mesh)
     rows=[]
@@ -1230,7 +1231,7 @@ def run_spectra(profile,frequencies_hz,offsets_m,*,rtol=1e-4,max_seconds=None):
     tuple
         Complex spectra (nf, nr) per unit force and integration diagnostics.
     """
-    from sripple import synthetic_vertical_records,RunControl
+    from sripple import RunControl, synthetic_vertical_records
     if profile.min_damping(0.)<=0:raise ValueError('Synthetic integration needs positive P and S damping in every solid. Select uniform damping > 0, or positive per-material values.')
     progress=_Progress('Synthetic spectra');control=RunControl(max_seconds=max_seconds)
     rows=[];records=[]
@@ -1400,11 +1401,12 @@ def dispersion_image(spectra,offsets_m,frequencies_hz,velocity_grid,modal_result
     tuple
         Figure, raw power (nf, n_velocity), screened picks in m/s (NaN when hidden).
     """
-    from sripple import fdbf_power,pick_maximum
     import matplotlib.pyplot as plt
+
+    from sripple import fdbf_power, pick_maximum
     require_verified(modal_result)
     power=fdbf_power(spectra,offsets_m,frequencies_hz,velocity_grid);raw_picks=pick_maximum(power,velocity_grid)
-    picks,usable,cycles=_screen_image_picks(raw_picks,frequencies_hz,offsets_m,velocity_grid,min_aperture_wavelengths)
+    picks,_usable,_cycles=_screen_image_picks(raw_picks,frequencies_hz,offsets_m,velocity_grid,min_aperture_wavelengths)
     maximum=power.max(axis=1,keepdims=True);normalized=np.divide(power,maximum,out=np.zeros_like(power),where=maximum>0)
     fig,ax=plt.subplots(figsize=(9,4.1));image=ax.pcolormesh(frequencies_hz,velocity_grid,normalized.T,cmap='Greys',vmin=0,vmax=1,shading='nearest')
     for j in range(modal_result.velocity.shape[1]):ax.plot(frequencies_hz,modal_result.velocity[:,j],color='#3996b8',lw=1,label='Checked modal speeds' if j==0 else None)
@@ -1450,7 +1452,7 @@ def export_spectra(folder,frequencies_hz,offsets_m,spectra,time_s,traces,records
     """
     with (folder/'synthetic_records.npz').open('xb') as stream:
         np.savez_compressed(stream,frequency_hz=frequencies_hz,offsets_m=offsets_m,spectra=spectra,time_s=time_s,traces=traces)
-    payload=dict(settings=settings,integration_checks=records)
+    payload={'settings': settings,'integration_checks': records}
     (folder/'synthetic_settings.json').write_bytes(json.dumps(payload,indent=2,allow_nan=False).encode('utf-8'))
     with np.load(folder/'synthetic_records.npz',allow_pickle=False) as stored:
         np.testing.assert_array_equal(stored['spectra'],spectra);np.testing.assert_array_equal(stored['traces'],traces)
@@ -1482,7 +1484,7 @@ def run_continuum_comparison(modal,*,max_seconds=180.,allow_unchecked=False):
     ContinuumResult
         Accepted roots and per-mode speed/attenuation agreement flags.
     """
-    from sripple import verify_modes,RunControl
+    from sripple import RunControl, verify_modes
     require_result(modal,allow_unchecked=allow_unchecked)
     progress=_Progress('Continuum velocity and attenuation reference')
     def update(event):
@@ -1540,10 +1542,10 @@ def export_continuum(result,folder):
                 result.relative_velocity_error[i,j],result.attenuation_error[i,j]]
             writer.writerow([result.frequency[i],j,*[float(v) if np.isfinite(v) else '' for v in values],
                              bool(result.accepted[i,j]),bool(result.agreement[i,j]),result.messages[i,j]])
-    settings=dict(package_version=result.run_metadata['package_version'],profile=asdict(result.profile),
-        damping=result.damping,options=asdict(result.options),method='continuum boundary matching',
-        seeds_from='SRipple',independent_mode_completeness_checked=False,
-        independent_predominant_amplitudes_checked=False)
+    settings={'package_version': result.run_metadata['package_version'],'profile': asdict(result.profile),
+        'damping': result.damping,'options': asdict(result.options),'method': 'continuum boundary matching',
+        'seeds_from': 'SRipple','independent_mode_completeness_checked': False,
+        'independent_predominant_amplitudes_checked': False}
     (folder/'continuum_settings.json').write_bytes(json.dumps(settings,indent=2,allow_nan=False).encode('utf-8'))
     with np.load(numeric,allow_pickle=False) as data:
         np.testing.assert_array_equal(data['continuum_wavenumber'],result.complex_wavenumber)
@@ -1606,8 +1608,8 @@ def build_mode_shape_plots(modal,folder,*,reference=None,frequency_hz=20.,mode_r
     tuple
         Shape figure, displacement figure, list of ModeShape objects, snapshot ModeShape.
     """
-    from sripple import solve_continuum_modes,mode_shape,ContinuumError,RunControl
-    from sripple.plotting import plot_mode_shapes,plot_displacement
+    from sripple import ContinuumError, RunControl, mode_shape, solve_continuum_modes
+    from sripple.plotting import plot_displacement, plot_mode_shapes
     require_result(modal,allow_unchecked=allow_unchecked)
     if not np.isfinite(frequency_hz) or frequency_hz<=0:raise ValueError('MODE_SHAPE_FREQUENCY_HZ must be positive and finite')
     index=int(np.argmin(abs(modal.frequency-frequency_hz)));frequency=float(modal.frequency[index])
@@ -1646,10 +1648,10 @@ def build_mode_shape_plots(modal,folder,*,reference=None,frequency_hz=20.,mode_r
             ux=np.array([shape.ux for shape in shapes]),uz=np.array([shape.uz for shape in shapes]),
             snapshot_depth_m=snapshot.depth,snapshot_mode=np.array(selected),snapshot_wavenumber=np.array(snapshot.wavenumber),
             snapshot_x_m=x,snapshot_ux=ux,snapshot_uz=uz)
-    settings=dict(requested_frequency_hz=float(frequency_hz),actual_frequency_hz=frequency,mode_ranks=ranks,
-        snapshot_mode=selected,normalization=shapes[0].normalization,phase_degrees=float(phase_degrees),
-        wavelengths=float(wavelengths),source='accepted continuum roots seeded from SRipple',
-        absolute_source_strength_included=False,cylindrical_spreading_included=False)
+    settings={'requested_frequency_hz': float(frequency_hz),'actual_frequency_hz': frequency,'mode_ranks': ranks,
+        'snapshot_mode': selected,'normalization': shapes[0].normalization,'phase_degrees': float(phase_degrees),
+        'wavelengths': float(wavelengths),'source': 'accepted continuum roots seeded from SRipple',
+        'absolute_source_strength_included': False,'cylindrical_spreading_included': False}
     (folder/'mode_shape_settings.json').write_bytes(json.dumps(settings,indent=2,allow_nan=False).encode('utf-8'))
     notice(f'Mode shapes use {frequency:g} Hz (requested {frequency_hz:g} Hz). Each mode is normalized separately; these are not absolute displacement amplitudes.')
     return fig,displacement_fig,shapes,snapshot
@@ -1682,7 +1684,7 @@ def run_love_modes(profile,frequencies_hz,*,max_seconds=180.):
     -----
     Analytic Love roots with mandatory count, boundary and coefficient checks.
     """
-    from sripple import compute_love_modes,RunControl
+    from sripple import RunControl, compute_love_modes
     progress=_Progress('SH / Love modes')
     def update(event):
         if event['phase']=='love_frequency_finished':progress.text(f"{event['index']+1}/{event['count']} frequencies checked")
@@ -1722,15 +1724,15 @@ def export_love(result,folder):
     Save checked Love roots/coefficients and reload every array without pickle.
     """
     require_verified(result);folder=Path(folder)
-    arrays=dict(frequency_hz=result.frequency,elastic_wavenumber=result.elastic_wavenumber,
-        complex_wavenumber=result.complex_wavenumber,velocity_m_s=result.velocity,
-        attenuation_Np_m=result.attenuation,coefficient_ut=result.amplitude['ut'],
-        residual=result.residual,accepted=result.accepted,messages=result.messages.astype(str),
-        branch_status=result.branch_status.astype(str),tracked_wavenumber=result.tracked_wavenumber)
-    payload=dict(profile=asdict(result.profile),damping=result.damping,options=asdict(result.options),
-        run_metadata=result.run_metadata,diagnostics=result.diagnostics,
-        coefficient='abs(k * residue(G_SH)); Love-only ranking; not the total transverse point-force field',
-        shapes='relative solid displacement; normalization depends on plotted depth')
+    arrays={'frequency_hz': result.frequency,'elastic_wavenumber': result.elastic_wavenumber,
+        'complex_wavenumber': result.complex_wavenumber,'velocity_m_s': result.velocity,
+        'attenuation_Np_m': result.attenuation,'coefficient_ut': result.amplitude['ut'],
+        'residual': result.residual,'accepted': result.accepted,'messages': result.messages.astype(str),
+        'branch_status': result.branch_status.astype(str),'tracked_wavenumber': result.tracked_wavenumber}
+    payload={'profile': asdict(result.profile),'damping': result.damping,'options': asdict(result.options),
+        'run_metadata': result.run_metadata,'diagnostics': result.diagnostics,
+        'coefficient': 'abs(k * residue(G_SH)); Love-only ranking; not the total transverse point-force field',
+        'shapes': 'relative solid displacement; normalization depends on plotted depth'}
     text=json.dumps(payload,indent=2,allow_nan=False)
     with (folder/'love_modes.json').open('x',encoding='utf-8',newline='\n') as stream:stream.write(text)
     with (folder/'love_modes.npz').open('xb') as stream:np.savez_compressed(stream,**arrays)

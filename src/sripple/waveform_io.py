@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Export real SRipple simulation records. Native files remain the source of truth."""
-from contextlib import contextmanager
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import csv
 import hashlib
 import json
 import struct
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from zipfile import BadZipFile
 
 import numpy as np
@@ -104,9 +104,9 @@ def _group(g, i, t, sx, direction):
     if offsets.shape != x.shape or not np.allclose(offsets,abs(x-sx),rtol=1e-11,atol=1e-10):
         raise WaveformExportError('Receiver offsets disagree with source and receiver positions.')
     gauge = g.get('gauge_length_m')
-    return dict(group=i, label=str(g['label']), type=kind, unit=unit, component=comp,
-                derivative_order=order, gauge_length_m=None if gauge is None else float(gauge),
-                source_x_m=sx, x_m=x.tolist(), offset_m=offsets.tolist()), y
+    return {'group': i, 'label': str(g['label']), 'type': kind, 'unit': unit, 'component': comp,
+                'derivative_order': order, 'gauge_length_m': None if gauge is None else float(gauge),
+                'source_x_m': sx, 'x_m': x.tolist(), 'offset_m': offsets.tolist()}, y
 
 
 def _float32(a):
@@ -157,7 +157,7 @@ def _dat(path, g, y, dt):
         for desc,trace in zip(descriptors,y.T):
             fp.write(desc)
             fp.write(_float32(trace).tobytes())
-    return dict(format='SEG-2 revision 1',encoding='IEEE float32 little-endian',delay_s=0.)
+    return {'format': 'SEG-2 revision 1','encoding': 'IEEE float32 little-endian','delay_s': 0.}
 
 
 def _su(path,g,y,dt):
@@ -196,8 +196,8 @@ def _su(path,g,y,dt):
             struct.pack_into('<i',h,204,nr)
             fp.write(h)
             fp.write(_float32(trace).tobytes())
-    return dict(format='Seismic Unix',encoding='IEEE float32 little-endian',notes=notes,
-                coordinate_divisor=factor, sample_interval_us=us)
+    return {'format': 'Seismic Unix','encoding': 'IEEE float32 little-endian','notes': notes,
+                'coordinate_divisor': factor, 'sample_interval_us': us}
 
 
 def _band(rate):
@@ -231,8 +231,8 @@ def _miniseed(path,g,y,dt):
     identifiers = []
     stream = Stream()
     for j,trace in enumerate(y.T,1):
-        head = dict(network='XX',station=f'R{j:04}',location=location,channel=channel,
-                    sampling_rate=rate,starttime=start)
+        head = {'network': 'XX','station': f'R{j:04}','location': location,'channel': channel,
+                    'sampling_rate': rate,'starttime': start}
         tr = Trace(np.ascontiguousarray(trace,dtype=np.float64),header=head)
         identifiers.append(tr.id)
         stream.append(tr)
@@ -248,8 +248,8 @@ def _miniseed(path,g,y,dt):
             raise WaveformExportError(f'MiniSEED changed {rate:.12g} Hz to {tr.stats.sampling_rate:.12g} Hz. Use a simpler sample interval or SEG-2.')
         if tr.stats.starttime!=start or not np.array_equal(tr.data,trace):
             raise WaveformExportError('MiniSEED read-back changed time or sample values. Use the native records.')
-    return dict(format='MiniSEED 2',encoding='IEEE float64',seed_ids=identifiers,
-                time_origin_utc=_EPOCH, synthetic_epoch=True)
+    return {'format': 'MiniSEED 2','encoding': 'IEEE float64','seed_ids': identifiers,
+                'time_origin_utc': _EPOCH, 'synthetic_epoch': True}
 
 
 def _csv(path, g, y, time):
@@ -264,31 +264,37 @@ def _csv(path, g, y, time):
         # representations round-trip to float64 without building a second matrix.
         for t, samples in zip(time, y):
             writer.writerow([float(t), *samples.tolist()])
-    return dict(format='CSV', encoding='UTF-8', columns=columns, delimiter=',')
+    return {'format': 'CSV', 'encoding': 'UTF-8', 'columns': columns, 'delimiter': ','}
 
 
 _WRITERS = {'csv':_csv, 'dat':_dat, 'su':_su, 'miniseed':_miniseed}
 
 
+def _validate_export(meta, time, available, groups):
+    """Validate common inputs before creating an output folder."""
+    t = _array(time,'Time samples',1)
+    if len(t)<2 or t[0]!=0 or t[1]<=0 or not np.allclose(np.diff(t),t[1],rtol=1e-9,atol=0):
+        raise WaveformExportError('Waveform export needs a uniform, increasing time grid starting at 0 seconds. Use the unmodified simulation.')
+    dt = float(t[1])
+    sx = float(meta['source_x_m'])
+    direction = meta.get('source_direction','vertical')
+    if not np.isfinite(sx) or direction not in ('vertical','radial','transverse'):
+        raise WaveformExportError('Check the source coordinate and direction in the simulation.')
+    if groups is None:
+        groups = list(range(len(available)))
+    if (not isinstance(groups,(list,tuple)) or not groups or
+        any(isinstance(i,bool) or not isinstance(i,(int,np.integer)) or not 0<=i<len(available) for i in groups)
+        or len(set(groups))!=len(groups)):
+        raise WaveformExportError(f'Choose distinct group indices from 0 to {len(available)-1}, or groups=None for all.')
+    return t, dt, sx, direction, groups
+
+
 def _write(run, root, formats, groups, strict):
     with _open_run(run) as (meta, time, available, get_group):
-        t = _array(time,'Time samples',1)
-        if len(t)<2 or t[0]!=0 or t[1]<=0 or not np.allclose(np.diff(t),t[1],rtol=1e-9,atol=0):
-            raise WaveformExportError('Waveform export needs a uniform, increasing time grid starting at 0 seconds. Use the unmodified simulation.')
-        dt = float(t[1])
-        sx = float(meta['source_x_m'])
-        direction = meta.get('source_direction','vertical')
-        if not np.isfinite(sx) or direction not in ('vertical','radial','transverse'):
-            raise WaveformExportError('Check the source coordinate and direction in the simulation.')
-        if groups is None:
-            groups = list(range(len(available)))
-        if (not isinstance(groups,(list,tuple)) or not groups or
-            any(isinstance(i,bool) or not isinstance(i,(int,np.integer)) or not 0<=i<len(available) for i in groups)
-            or len(set(groups))!=len(groups)):
-            raise WaveformExportError(f'Choose distinct group indices from 0 to {len(available)-1}, or groups=None for all.')
-        report = dict(exporter=__version__,simulation_version=meta.get('version'),source_x_m=sx,
-                      source_direction=direction,time_origin_s=0.,sample_interval_s=dt,
-                      samples_per_trace=len(t),groups=[],files=[],errors=[])
+        t, dt, sx, direction, groups = _validate_export(meta, time, available, groups)
+        report = {'exporter': __version__,'simulation_version': meta.get('version'),'source_x_m': sx,
+                      'source_direction': direction,'time_origin_s': 0.,'sample_interval_s': dt,
+                      'samples_per_trace': len(t),'groups': [],'files': [],'errors': []}
         root.mkdir(parents=True,exist_ok=True)
         with TemporaryDirectory(dir=root,prefix='.sripple_export_') as tmp:
             stage = Path(tmp)/'waveforms'

@@ -79,7 +79,7 @@ def modal_amplitudes(profile,pole,w,damping=0):
         response.append(u)
     residue=np.mean(np.array(response)*offset[:,None],axis=0)
     ux,uz=np.abs(pole*residue)
-    out=dict(ux=ux,uz=uz,exx=abs(pole)*ux,p=np.nan)
+    out={'ux': ux,'uz': uz,'exx': abs(pole)*ux,'p': np.nan}
     if profile.water is not None:
         water=profile.water;q=np.sqrt(pole*pole-(w/water.sound_speed)**2+0j)
         stiffness=water.density*w*w*np.tanh(q*water.depth)/q

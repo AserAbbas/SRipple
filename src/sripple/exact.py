@@ -15,13 +15,13 @@ ratios and for the scalar supplied to materials with missing ratios.
 from __future__ import annotations
 
 from typing import Optional
-from . import _waveform_checks as checks_wave
 
 import numpy as np
 from scipy.special import j0
 
-from .profile import SeabedProfile, complex_speeds
+from . import _waveform_checks as checks_wave
 from .control import checkpoint
+from .profile import SeabedProfile, complex_speeds
 
 __all__ = ["seabed_impedance", "vertical_green", "water_stiffness", "static_compliance",
            "synthetic_vertical_records", "hankel_amplitude", "ricker_spectrum", "to_time_domain"]
@@ -271,8 +271,8 @@ def _rel_change(new, old, history=None, stage=None, offsets=None, receiver_floor
     idx = int(np.argmax(relative))
     change = float(relative[idx])
     if history is not None:
-        history.setdefault(stage, []).append(dict(observable="uz", index=idx,
-            relative_change=change, offset_m=float(offsets[idx])))
+        history.setdefault(stage, []).append({"observable": "uz", "index": idx,
+            "relative_change": change, "offset_m": float(offsets[idx])})
     return change
 
 
@@ -400,7 +400,7 @@ def synthetic_vertical_records(profile: SeabedProfile, frequencies: np.ndarray, 
         else:
             dk = k_max / int(n_k)
         drivers = {}
-        rec = dict(receiver_floor=receiver_floor, convergence_drivers=drivers, frequency=fi, range_converged=None, step_converged=None, range_change=np.nan, step_change=np.nan)
+        rec = {"receiver_floor": receiver_floor, "convergence_drivers": drivers, "frequency": fi, "range_converged": None, "step_converged": None, "range_change": np.nan, "step_change": np.nan}
         if v_floor is None and n_k is None:                     # adaptive, two regions (default)
             # [0, kA]: contains every surface-wave pole (kA >= k_factor w / min Vs); refine the spacing.
             # [kA, kB]: smooth decaying remainder; extend the range, then check its spacing.
@@ -411,7 +411,8 @@ def synthetic_vertical_records(profile: SeabedProfile, frequencies: np.ndarray, 
                 raise RuntimeError(f"Initial wavenumber grid exceeds max_samples at {fi:g} Hz. Increase MAX_WAVENUMBER_SAMPLES in the notebook.")
             QA = _NestedTrapezoid(profile, w, r, damping, A, 0.0, k_max / nA, nA)
             QB = _NestedTrapezoid(profile, w, r, damping, A, k_max, k_max / nB, nB)
-            full = lambda: (QA.value() + QB.value()) / (2 * np.pi) + A / (2 * np.pi * r)
+            def full(QA=QA, QB=QB):
+                return (QA.value() + QB.value()) / (2 * np.pi) + A / (2 * np.pi * r)
             U = full()                                          # convergence is judged on the full response
             rec["range_converged"] = rec["step_converged"] = False
             for _ in range(max_refine):                         # 1. spacing in the pole region

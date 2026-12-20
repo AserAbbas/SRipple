@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Shared validation for frequency responses and time traces."""
 
-from numbers import Real
 import warnings
+from numbers import Real
+
 import numpy as np
 
 

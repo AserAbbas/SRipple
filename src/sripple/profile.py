@@ -2,7 +2,7 @@
 """Seabed profile definitions (SI units throughout: m, m/s, kg/m^3)."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional, Sequence
 
 import numpy as np
@@ -356,7 +356,7 @@ class SeabedProfile:
                 ratio = float(frequency_hz) / self.reference_frequency_hz
                 if not np.isfinite(ratio) or ratio <= 0:
                     raise ValueError("Frequency ratio is outside floating-point range.")
-                values = dict(vs=m.vs, vp=m.vp, density=m.density, dp=dp*ratio, ds=ds*ratio)
+                values = {"vs": m.vs, "vp": m.vp, "density": m.density, "dp": dp*ratio, "ds": ds*ratio}
                 if isinstance(m, Layer):
                     return _ResolvedLayer(thickness=m.thickness, **values)
                 return _ResolvedHalfSpace(**values)
@@ -368,8 +368,8 @@ class SeabedProfile:
                 with np.errstate(over='ignore', under='ignore', invalid='ignore'):
                     return float(speed * np.cos(np.pi*gamma/2) * np.sqrt(np.cos(np.pi*gamma))
                                  * np.exp(gamma*log_ratio))
-            values = dict(vs=storage_speed(m.vs, ds), vp=storage_speed(m.vp, dp),
-                          density=m.density, dp=float(dp), ds=float(ds))
+            values = {"vs": storage_speed(m.vs, ds), "vp": storage_speed(m.vp, dp),
+                          "density": m.density, "dp": float(dp), "ds": float(ds)}
             if isinstance(m, Layer):
                 return Layer(thickness=m.thickness, **values)
             return HalfSpace(**values)
@@ -415,7 +415,7 @@ class SeabedProfile:
             P, S = complex_moduli(m, float(damping))
             vp, dp = parameter(P)
             vs, ds = parameter(S)
-            values = dict(vp=vp, vs=vs, density=m.density, dp=dp, ds=ds)
+            values = {"vp": vp, "vs": vs, "density": m.density, "dp": dp, "ds": ds}
             if isinstance(m, Layer):
                 return layer_cls(thickness=m.thickness, **values)
             return half_cls(**values)

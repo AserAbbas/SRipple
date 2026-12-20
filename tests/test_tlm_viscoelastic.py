@@ -1,12 +1,10 @@
 """Viscoelastic thin-layer modes: complex wavenumbers k = k_r + i alpha."""
 import numpy as np
 import pytest
+from _reference import continuum_root
 
-from sripple import exact as ex
 from sripple import tlm
 from sripple.profile import SeabedProfile
-
-from _reference import continuum_root
 
 
 def _rayleigh_root(a, b, c):

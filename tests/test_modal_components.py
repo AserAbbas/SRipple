@@ -1,6 +1,7 @@
 """Check the receiver factors separately from any propagation correction."""
 import numpy as np
-from sripple import SeabedProfile, compute_modes, verify_modes, mode_shape
+
+from sripple import SeabedProfile, compute_modes, mode_shape, verify_modes
 
 
 def test_vertical_source_receiver_ratio_matches_surface_eigenfunctions():

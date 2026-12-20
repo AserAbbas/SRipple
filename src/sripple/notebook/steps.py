@@ -1,15 +1,14 @@
 """Notebook workflows. Arguments are the executed controls and the previous step's products."""
 from dataclasses import replace
-from pathlib import Path
-import csv
-import html
-import numpy as np
+
 import matplotlib.pyplot as plt
-from IPython.display import display, HTML
+import numpy as np
+
 import sripple as pm
+
 from . import helpers as ui
 from . import simulation as sim
-from .session import grid, summary
+from .session import summary
 
 
 def simulation_profile(
@@ -82,8 +81,6 @@ def simulate(
     simulation_result = None
     modal_reference = None
     dry_result = None
-    run_folder = None
-    dispersion_outputs = []
     progress = ui._Progress("Synthetic receiver responses")
     def report_progress(event):
         if event["phase"] == "synthetic_frequency_finished":
@@ -129,13 +126,13 @@ def simulate(
         else:
             modal_reference = ui.run_modes(simulation_result["profile"], modal_frequencies, source_direction=simulation_result["source_direction"],
                 accuracy_checks=True, max_seconds=MAX_STAGE_SECONDS)
-            from sripple import track_branches, RunControl
+            from sripple import RunControl, track_branches
             modal_reference = track_branches(modal_reference, control=RunControl(max_seconds=MAX_STAGE_SECONDS))
             reference_sensor = simulation_result["groups"][0]
             modal_figure = ui.plot_modal_results(modal_reference, reference_sensor["component"], reference_sensor["gauge_length_m"])
         plt.show()
     if RUN_DRY_COMPARISON:
-        dry_groups = [dict(label=g["label"], type=g["type"], x_m=g["x_m"], gauge_length_m=g["gauge_length_m"])
+        dry_groups = [{"label": g["label"], "type": g["type"], "x_m": g["x_m"], "gauge_length_m": g["gauge_length_m"]}
             for g in simulation_result["groups"] if g["component"] != "p"]
         if dry_groups:
             wet_profile = simulation_result["profile"]

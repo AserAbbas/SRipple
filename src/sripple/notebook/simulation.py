@@ -4,18 +4,20 @@ Sources and receivers are at the seabed/free surface, on the x line.
 Vertical and inline sources use the same receiver types. Transverse
 horizontal sources act in +y; their selected sensor components also use +y.
 """
+import hashlib
+import json
+import time
 from collections import OrderedDict
 from copy import deepcopy
 from dataclasses import asdict
-import hashlib
-import json
 from pathlib import Path
-import time
+
 import numpy as np
+
 from . import helpers as ui
 
 _IMPORTED_SHA=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-from sripple.waveform_io import SENSOR_TYPES, export_waveforms, WaveformExportError
+from sripple.waveform_io import SENSOR_TYPES, WaveformExportError, export_waveforms
 
 
 def check_helpers():
@@ -99,9 +101,9 @@ def receiver_groups(profile,groups,source_x_m=0.,*,source_direction='vertical'):
             gauge = _positive_gauge_length(gauge)
             if component!='exx':raise ValueError('A positive gauge_length_m applies only to strain or strain_rate')
             if np.any(r<=gauge/2):raise ValueError('A strain gauge cannot touch or cross the point source')
-        result.append(dict(label=label,type=kind,x_m=x,offset_m=r,component=component,
-                           source_direction=source_direction,source_side=np.sign(x-source_x_m),
-                           derivative_order=order,unit=unit,gauge_length_m=gauge))
+        result.append({'label': label,'type': kind,'x_m': x,'offset_m': r,'component': component,
+                           'source_direction': source_direction,'source_side': np.sign(x-source_x_m),
+                           'derivative_order': order,'unit': unit,'gauge_length_m': gauge})
     return result
 
 
@@ -222,7 +224,12 @@ def run_simulation(profile,groups,source,*,source_x_m=0.,rtol=1e-4,max_refine=10
     -----
     Run only excited frequencies; reuse shared components across sensor groups.
     """
-    from sripple import synthetic_sensor_records,synthesize_source_records,RunControl,__version__
+    from sripple import (
+        RunControl,
+        __version__,
+        synthesize_source_records,
+        synthetic_sensor_records,
+    )
     check_helpers();groups=receiver_groups(profile,groups,source_x_m,source_direction=source_direction)
     offsets,components,mapping=_plan(groups)
     # Group derivative orders/labels do not affect mechanical response convergence.
@@ -270,11 +277,11 @@ def run_simulation(profile,groups,source,*,source_x_m=0.,rtol=1e-4,max_refine=10
     control.check()
     if cache is not None:
         for key,data,check in pending:cache.put(key,data,check)
-    return dict(profile=profile,source_x_m=float(source_x_m),source_direction=source_direction,source=source,groups=outputs,
-        frequency_hz=f.copy(),integration_checks=info,rtol=float(rtol),
-        version=__version__,elapsed_seconds=time.monotonic()-start,
-        integration_settings=dict(scalar_damping_fallback=None,rtol=float(rtol),max_refine=int(max_refine),max_samples=int(max_samples),max_seconds=max_seconds),
-        solved_frequencies=len(missing),reused_frequencies=hits,components=components)
+    return {'profile': profile,'source_x_m': float(source_x_m),'source_direction': source_direction,'source': source,'groups': outputs,
+        'frequency_hz': f.copy(),'integration_checks': info,'rtol': float(rtol),
+        'version': __version__,'elapsed_seconds': time.monotonic()-start,
+        'integration_settings': {'scalar_damping_fallback': None,'rtol': float(rtol),'max_refine': int(max_refine),'max_samples': int(max_samples),'max_seconds': max_seconds},
+        'solved_frequencies': len(missing),'reused_frequencies': hits,'components': components}
 
 
 def plot_geometry(profile,groups,source_x_m=0.,*,source_direction='vertical',
@@ -606,8 +613,9 @@ def plot_dispersion(group,frequencies,*,velocity_min=80.,velocity_max=600.,veloc
     -----
     Source-weighted phase image, limited to the conservatively unaliased band.
     """
-    from sripple import fdbf_power,pick_maximum
     import matplotlib.pyplot as plt
+
+    from sripple import fdbf_power, pick_maximum
     if not all(np.isfinite(v) for v in (velocity_min,velocity_max,velocity_step)) or not 0<velocity_min<velocity_max or velocity_step<=0:
         raise ValueError('Dispersion velocity bounds and step must be positive and increasing')
     if velocity_step>velocity_max-velocity_min:raise ValueError('IMAGE_VELOCITY_STEP_M_S exceeds the plotted range. Reduce it to sample at least two velocities.')
@@ -626,8 +634,8 @@ def plot_dispersion(group,frequencies,*,velocity_min=80.,velocity_max=600.,veloc
         raise ValueError('The modal reference must use the same source direction as the records.')
     power=fdbf_power(spectra,r,f,v);raw_picks=pick_maximum(power,v)
     picks,usable,cycles=ui._screen_image_picks(raw_picks,f,r,v,min_aperture_wavelengths)
-    pick_info=dict(raw_picks_m_s=raw_picks,pick_usable=usable,aperture_wavelengths=cycles,
-        min_aperture_wavelengths=float(min_aperture_wavelengths),aperture_m=float(np.ptp(r)))
+    pick_info={'raw_picks_m_s': raw_picks,'pick_usable': usable,'aperture_wavelengths': cycles,
+        'min_aperture_wavelengths': float(min_aperture_wavelengths),'aperture_m': float(np.ptp(r))}
     if not usable.all():
         ui.notice(f"Hidden {int((~usable).sum())} image maxima: fewer than {min_aperture_wavelengths:g} wavelengths across the array, or a maximum at a trial-velocity boundary. This display screen is not an uncertainty estimate.")
     maximum=np.nanmax(power,axis=1,keepdims=True)
@@ -686,7 +694,7 @@ def tighter_check(result,*,max_seconds=None,max_samples=2000000):
     dict
         Frequencies, per-group changes and integration checks, also stored in result. Raises if disagreement exceeds the comparison threshold.
     """
-    from sripple import synthetic_sensor_records,RunControl
+    from sripple import RunControl, synthetic_sensor_records
     groups=result['groups'];offsets,components,mapping=_plan(groups)
     f=result['frequency_hz'];indices=np.unique(np.linspace(0,len(f)-1,min(3,len(f))).astype(int));chosen=f[indices]
     observer=(lambda values,frequency:_mapped(values,mapping)) if any(g['gauge_length_m'] is not None for g in groups) else None
@@ -700,7 +708,7 @@ def tighter_check(result,*,max_seconds=None,max_samples=2000000):
         scale=np.maximum(abs(values),np.maximum(1e-6*np.max(abs(values),axis=1,keepdims=True),np.finfo(float).tiny))
         change=float(np.max(abs(group['transfer'][indices]-values)/scale));changes[group['label']]=change
         if change>5*result['rtol']:raise RuntimeError('Tighter integration disagrees for '+group['label']+'; reduce rtol before interpreting this run')
-    report=dict(frequencies_hz=chosen.tolist(),relative_changes=changes,integration_checks=checks)
+    report={'frequencies_hz': chosen.tolist(),'relative_changes': changes,'integration_checks': checks}
     result['tighter_check']=report;return report
 
 
@@ -731,23 +739,23 @@ def export_simulation(result,folder,*,waveform_formats=None,waveform_groups=None
     Export the exact executed inputs and samples; no executable pickle or stale UI state.
     """
     folder=Path(folder);source=result['source']
-    arrays=dict(time_s=source.time,source_requested_force_N=source.requested_force,source_used_force_N=source.force,
-        source_frequency_hz=source.frequency,source_spectrum_Ns=source.spectrum,source_active=source.active,
-        response_frequency_hz=result['frequency_hz'])
+    arrays={'time_s': source.time,'source_requested_force_N': source.requested_force,'source_used_force_N': source.force,
+        'source_frequency_hz': source.frequency,'source_spectrum_Ns': source.spectrum,'source_active': source.active,
+        'response_frequency_hz': result['frequency_hz']}
     groups=[]
     for i,g in enumerate(result['groups']):
         prefix=f'group_{i}_'
         for key in ('x_m','offset_m','transfer','spectra','traces'):arrays[prefix+key]=g[key]
         groups.append({k:g[k] for k in ('label','type','component','derivative_order','unit','gauge_length_m')})
-    payload=dict(version=result['version'],profile=asdict(result['profile']),source_x_m=result['source_x_m'],source_direction=result.get('source_direction','vertical'),
-        source=source.metadata,receiver_groups=groups,rtol=result['rtol'],integration_settings=result['integration_settings'],integration_checks=result['integration_checks'],
-        elapsed_seconds=result['elapsed_seconds'],solved_frequencies=result['solved_frequencies'],
-        reused_frequencies=result['reused_frequencies'],tighter_check=result.get('tighter_check'),
-        physics={'vertical':'Vertical point force; radial outward',
+    payload={'version': result['version'],'profile': asdict(result['profile']),'source_x_m': result['source_x_m'],'source_direction': result.get('source_direction','vertical'),
+        'source': source.metadata,'receiver_groups': groups,'rtol': result['rtol'],'integration_settings': result['integration_settings'],'integration_checks': result['integration_checks'],
+        'elapsed_seconds': result['elapsed_seconds'],'solved_frequencies': result['solved_frequencies'],
+        'reused_frequencies': result['reused_frequencies'],'tighter_check': result.get('tighter_check'),
+        'physics': {'vertical':'Vertical point force; radial outward',
                  'radial':'Fixed horizontal +x point force; radial outward; full P-SV and SH angular projection',
                  'transverse':'Horizontal +y point force; receivers on x line; transverse +y; full SH plus P-SV angular projection'}[result.get('source_direction','vertical')]+'; source and receivers at seabed/free surface',
-        transfer_definition='Base mechanical component per unit selected-direction force; temporal derivative applied in group spectra and traces',
-        array_sha256={k:hashlib.sha256(np.ascontiguousarray(v).tobytes()).hexdigest() for k,v in arrays.items()})
+        'transfer_definition': 'Base mechanical component per unit selected-direction force; temporal derivative applied in group spectra and traces',
+        'array_sha256': {k:hashlib.sha256(np.ascontiguousarray(v).tobytes()).hexdigest() for k,v in arrays.items()}}
     text=json.dumps(payload,indent=2,allow_nan=False)
     with (folder/'simulation_settings.json').open('x',encoding='utf-8',newline='\n') as stream:stream.write(text)
     with (folder/'simulation_records.npz').open('xb') as stream:np.savez_compressed(stream,**arrays)
@@ -780,7 +788,7 @@ def save_waveforms(result,folder,formats,groups=None):
     try:
         report = export_waveforms(result, folder, formats=formats, groups=groups, strict=False)
     except WaveformExportError as error:
-        report = dict(files=[], errors=[str(error)])
+        report = {'files': [], 'errors': [str(error)]}
     for item in report['files']:
         print('Saved', Path(report['folder'])/item['name'])
         for note in item.get('notes',[]):
@@ -813,9 +821,9 @@ def integration_summary(result, count=5):
     for rec in sorted(result["integration_checks"], key=lambda x: -x["n_k"])[:count]:
         for stage, steps in rec.get("convergence_drivers", {}).items():
             d = steps[-1]
-            rows.append(dict(frequency_hz=float(rec["frequency"]), intervals=int(rec["n_k"]),
-                             stage=stage, refinements=len(steps),
-                             component=d.get("component", d["observable"]),
-                             group=d.get("group", ""), offset_m=d["offset_m"],
-                             relative_change=d["relative_change"]))
+            rows.append({'frequency_hz': float(rec["frequency"]), 'intervals': int(rec["n_k"]),
+                             'stage': stage, 'refinements': len(steps),
+                             'component': d.get("component", d["observable"]),
+                             'group': d.get("group", ""), 'offset_m': d["offset_m"],
+                             'relative_change': d["relative_change"]})
     return rows

@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Modal result storage, diagnostics and receiver observables."""
 from __future__ import annotations
+
 import copy
 from dataclasses import dataclass, field
 from numbers import Real
 from typing import Optional
 
 import numpy as np
+
 from .profile import SeabedProfile, complex_moduli
 
 
@@ -116,9 +118,9 @@ class ModalResult:
             tracked=self.tracking_ok is None or self.tracking_ok[i].all()
             checked=accuracy is None or bool(accuracy["frequency_converged"][i])
             reliable[i]=tracked and checked and not near_tie[i]
-        return dict(velocity=velocity,mode_index=winner,runner_up_index=runner,
-                    runner_up_ratio=ratio,near_tie=near_tie,reliable=reliable,
-                    relative_tolerance=float(relative_tolerance),interpretation="numerical amplitude separation among computed modes")
+        return {"velocity": velocity,"mode_index": winner,"runner_up_index": runner,
+                    "runner_up_ratio": ratio,"near_tie": near_tie,"reliable": reliable,
+                    "relative_tolerance": float(relative_tolerance),"interpretation": "numerical amplitude separation among computed modes"}
 
     def _exclusion(self, mask) -> np.ndarray:
         m = np.asarray(mask)

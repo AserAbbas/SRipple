@@ -1,9 +1,11 @@
 """Build the online user guide from the same files shipped with SRipple."""
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+from mkdocs.commands.build import build
+from mkdocs.config import load_config
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -62,5 +64,5 @@ if __name__ == "__main__":
         tmp = Path(temp)
         stage(tmp / "guide")
         shutil.copyfile(ROOT / "mkdocs.yml", tmp / "mkdocs.yml")
-        subprocess.run([sys.executable, "-m", "mkdocs", "build", "--strict",
-                        "--site-dir", str(target)], cwd=tmp, check=True)
+        config = load_config(config_file=str(tmp / "mkdocs.yml"), strict=True, site_dir=str(target))
+        build(config)

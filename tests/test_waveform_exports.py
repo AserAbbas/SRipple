@@ -1,17 +1,16 @@
 """Time-sample, geometry, header, partial failure and persistence checks."""
 import builtins
 import json
+import struct
 from pathlib import Path
 from types import SimpleNamespace
-import struct
 
 import numpy as np
 import pytest
 
 import sripple as sr
-from sripple.waveform_io import SENSOR_TYPES
-
 from sripple.notebook import simulation as sim
+from sripple.waveform_io import SENSOR_TYPES
 
 
 def record(n=400,dt=.0025,x=(-10.125,-2.5,8.),sx=2.25,kinds=('vertical_displacement',)):
@@ -21,11 +20,11 @@ def record(n=400,dt=.0025,x=(-10.125,-2.5,8.),sx=2.25,kinds=('vertical_displacem
     for i,kind in enumerate(kinds):
         comp,order,unit=SENSOR_TYPES[kind]
         y=np.sin(2*np.pi*8*t[:,None])*(i+1)*np.arange(1,len(x)+1)*1.e-9
-        groups.append(dict(label='sensor '+str(i),component=comp,derivative_order=order,
-                           unit=unit,gauge_length_m=1. if comp=='exx' else None,
-                           type=kind,traces=y,time_s=t,x_m=x,offset_m=abs(x-sx)))
-    return dict(source=SimpleNamespace(time=t),source_x_m=sx,groups=groups,
-                source_direction='transverse' if kinds[0].startswith('transverse') else 'vertical')
+        groups.append({'label': 'sensor '+str(i),'component': comp,'derivative_order': order,
+                           'unit': unit,'gauge_length_m': 1. if comp=='exx' else None,
+                           'type': kind,'traces': y,'time_s': t,'x_m': x,'offset_m': abs(x-sx)})
+    return {'source': SimpleNamespace(time=t),'source_x_m': sx,'groups': groups,
+                'source_direction': 'transverse' if kinds[0].startswith('transverse') else 'vertical'}
 
 
 def test_native_headers_and_no_overwrite(tmp_path):
@@ -70,8 +69,8 @@ def test_position_precision_and_selection(tmp_path):
         sr.export_waveforms(a,tmp_path,formats='su')
     d=sr.export_waveforms(a,tmp_path,formats='seg-2',groups=[1])
     assert d['groups'][0]['unit']=='m/s' and d['files'][0]['group']==1
-    for kw in [dict(formats=[]),dict(formats='ascii'),dict(groups=[-1]),
-               dict(groups=[1,1]),dict(groups=[2]),dict(groups=[True])]:
+    for kw in [{'formats': []},{'formats': 'ascii'},{'groups': [-1]},
+               {'groups': [1,1]},{'groups': [2]},{'groups': [True]}]:
         with pytest.raises(sr.WaveformExportError):
             sr.export_waveforms(a,tmp_path,**kw)
 
@@ -100,7 +99,7 @@ def test_missing_time_records(tmp_path):
     with pytest.raises(sr.WaveformExportError,match='simulation_records.npz'):
         sr.export_waveforms(tmp_path)
     with pytest.raises(sr.WaveformExportError,match='time traces'):
-        sr.export_waveforms(dict(velocity=[200]),tmp_path)
+        sr.export_waveforms({'velocity': [200]},tmp_path)
     a=record()
     a['source'].time[-1]+=1
     with pytest.raises(sr.WaveformExportError,match='uniform'):
@@ -145,7 +144,7 @@ def test_every_sensor_roundtrip(tmp_path,direction):
 def test_real_simulation_and_reexport(tmp_path):
     p=sr.SeabedProfile((),sr.HalfSpace(200.,400.,1800.,dp=.02,ds=.02))
     src=sr.prepare_source('sinusoid',frequency=8.)
-    run=sim.run_simulation(p,[dict(type='vertical_displacement',x_m=[2.,8.,10.,12.])],src)
+    run=sim.run_simulation(p,[{'type': 'vertical_displacement','x_m': [2.,8.,10.,12.]}],src)
     previous=run['groups'][0]['traces'].copy()
     m=sim.export_simulation(run,tmp_path,waveform_formats=['su','dat','csv'])
     actual=m['waveform_export']
@@ -165,7 +164,7 @@ def test_real_simulation_and_reexport(tmp_path):
 
 def test_invalid_notebook_format_does_not_lose_native_files(tmp_path,capsys):
     p=sr.SeabedProfile((),sr.HalfSpace(200.,400.,1800.,dp=.02,ds=.02))
-    run=sim.run_simulation(p,[dict(type='vertical_velocity',x_m=[5.])],
+    run=sim.run_simulation(p,[{'type': 'vertical_velocity','x_m': [5.]}],
                            sr.prepare_source('sinusoid',frequency=8.))
     m=sim.export_simulation(run,tmp_path,waveform_formats=['bad'])
     assert 'Unknown waveform format' in capsys.readouterr().out

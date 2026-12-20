@@ -2,8 +2,8 @@
 
 import numpy as np
 import pytest
-import sripple as sr
 
+import sripple as sr
 from sripple.notebook import helpers as ui
 
 
@@ -84,7 +84,7 @@ def test_mode_order_does_not_relabel_a_physical_branch(tmp_path):
     t = sr.track_branches(r, options=sr.TrackingOptions(max_depth=2))
     d = t.diagnostics["branch_tracking"]
     assert any("speed_order" in h["reasons"] for h in d["refinement"])
-    hz, v, a, ids = ui._speed_columns(t)
+    _hz, v, a, ids = ui._speed_columns(t)
     assert np.all(v[:, 4] <= v[:, 5])
     assert ids[0, 4] == ids[-1, 5] and ids[0, 5] == ids[-1, 4]
     assert a[0, 4] < a[0, 5] and a[-1, 4] > a[-1, 5]

@@ -1,7 +1,9 @@
 """Independent displacement, analytical and paper checks for decomposition."""
 from dataclasses import replace
+
 import numpy as np
 import pytest
+
 import sripple as sr
 
 

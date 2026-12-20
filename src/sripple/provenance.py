@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Run provenance, distinct from physical parameter uncertainty."""
-from datetime import datetime,timezone
 import platform
+from datetime import datetime, timezone
+
 import numpy as np
 import scipy
-from .version import __version__
+
 from .control import current_control
+from .version import __version__
+
 
 def run_metadata(profile,operation,**settings):
     materials=[]
@@ -26,12 +29,12 @@ def run_metadata(profile,operation,**settings):
         else:
             M = material.density * material.vp**2 * (1 - 2j*dp)
             mu = material.density * material.vs**2 * (1 - 2j*ds)
-        materials.append(dict(dp=dp, ds=ds, damping_law=profile.damping_model,
-                              M=complex(M),mu=complex(mu)))
+        materials.append({'dp': dp, 'ds': ds, 'damping_law': profile.damping_model,
+                              'M': complex(M),'mu': complex(mu)})
     control=current_control()
-    return dict(package_version=__version__,operation=operation,units='SI',
-                created_utc=datetime.now(timezone.utc).isoformat(),python=platform.python_version(),
-                numpy=np.__version__,scipy=scipy.__version__,settings=settings,
-                damping_model=profile.damping_model,reference_frequency_hz=profile.reference_frequency_hz,
-                effective_materials_frequency_hz=profile.reference_frequency_hz if profile.frequency_dependent else None,
-                effective_materials=materials,control=None if control is None else control.snapshot())
+    return {'package_version': __version__,'operation': operation,'units': 'SI',
+                'created_utc': datetime.now(timezone.utc).isoformat(),'python': platform.python_version(),
+                'numpy': np.__version__,'scipy': scipy.__version__,'settings': settings,
+                'damping_model': profile.damping_model,'reference_frequency_hz': profile.reference_frequency_hz,
+                'effective_materials_frequency_hz': profile.reference_frequency_hz if profile.frequency_dependent else None,
+                'effective_materials': materials,'control': None if control is None else control.snapshot()}

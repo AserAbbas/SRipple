@@ -2,11 +2,11 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import shutil
 import sys
 import time
 from importlib.metadata import version
+from pathlib import Path
 
 SAMPLES = {
     'synthetic_simulation': "traces=simulation_result['groups'][0]['traces'],f=simulation_result['frequency_hz'],spectra=simulation_result['groups'][0]['spectra'],picks=dispersion_outputs[0][1]['picks_m_s']",
@@ -69,6 +69,7 @@ def main():
     import nbformat as nb
     import numpy as np
     from nbclient import NotebookClient
+
     import sripple
     package = Path(sripple.__file__).resolve()
     assert Path(sys.prefix).resolve() in package.parents, "Run from the wheel environment, outside any SRipple checkout."
@@ -106,7 +107,7 @@ def main():
         try:
             runner.execute()
             figures=sum('image/png' in o.get("data",{}) for c in book.cells for o in c.get("outputs",[]))
-            expected = dict(synthetic_simulation=5)
+            expected = {'synthetic_simulation': 5}
             if options.coverage:
                 from coverage import CoverageData
                 hits = CoverageData(basename=str(cov_path))
@@ -141,7 +142,7 @@ def main():
                             np.testing.assert_allclose(y,x,rtol=1e-5,atol=1e-8*scale,equal_nan=True)
                         case["arrays"][key]={"shape":list(x.shape),"max_abs":delta,"max_abs_over_reference_peak":relative}
                         print(key,x.shape,delta,relative,flush=True)
-        except Exception as error:
+        except Exception:
             import traceback
             traceback.print_exc()
             errors.append(name)

@@ -2,9 +2,12 @@
 """Bounded in-memory reuse of elastic reference eigenpairs."""
 from collections import OrderedDict
 from threading import RLock
+
 import numpy as np
-from .tlm import elastic_reference, _check_frequencies, _search_band, _reference_key
+
 from .control import checkpoint
+from .tlm import _check_frequencies, _reference_key, _search_band, elastic_reference
+
 
 class ElasticReferenceCache:
     """Bounded in-memory elastic-reference reuse across compatible modal runs.
@@ -62,5 +65,5 @@ class ElasticReferenceCache:
 
     def stats(self):
         with self._lock:
-            return dict(hits=self._hits,misses=self._misses,entries=len(self._entries),
-                        array_bytes=self._bytes,max_entries=self.max_entries,max_bytes=self.max_bytes)
+            return {'hits': self._hits,'misses': self._misses,'entries': len(self._entries),
+                        'array_bytes': self._bytes,'max_entries': self.max_entries,'max_bytes': self.max_bytes}

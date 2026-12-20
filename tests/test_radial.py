@@ -1,9 +1,10 @@
 """Inline source tests. Independent Lamb spectra and contour residues."""
 import numpy as np
-from scipy.special import jv
 import pytest
-import sripple as sr
 from _state_space_reference import boundary, continuum_root
+from scipy.special import jv
+
+import sripple as sr
 from sripple.notebook import simulation as sim
 
 
@@ -92,7 +93,7 @@ def test_inline_residue_and_reciprocity(wet,law,tmp_path):
             Z,scale=boundary(resolved,z,w)
             vals.append(np.linalg.solve(Z,[-1.,0.])/scale)
         ux,uz=np.abs(pole*np.mean(np.array(vals)*dk[:,None],axis=0))
-        expected=dict(ux=ux,uz=uz,exx=abs(pole)*ux)
+        expected={'ux': ux,'uz': uz,'exx': abs(pole)*ux}
         if wet:
             q=np.sqrt(pole*pole-(w/1500)**2)
             expected['p']=abs(1000*w*w*np.tanh(q*10)/q)*uz
@@ -119,8 +120,8 @@ def test_signed_groups_cache_and_exports(tmp_path):
     p=model(True,True)
     s=sr.prepare_source('sinusoid',frequency=8.)
     cache=sim.ResponseCache()
-    groups=[dict(type=t,x_m=[-8.,12.]) for t in ['vertical_velocity','radial_displacement','pressure']]
-    groups.append(dict(type='inline_strain',x_m=[-8.,12.],gauge_length_m=2.))
+    groups=[{'type': t,'x_m': [-8.,12.]} for t in ['vertical_velocity','radial_displacement','pressure']]
+    groups.append({'type': 'inline_strain','x_m': [-8.,12.],'gauge_length_m': 2.})
     def run(direction):
         return sim.run_simulation(p,groups,s,source_x_m=2.,source_direction=direction,cache=cache)
     v=run('vertical')

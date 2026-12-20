@@ -1,11 +1,15 @@
 """Regression tests for the 20 October 2026 follow-up review of sripple 0.1.1 (U1-U4)."""
-import warnings
 
 import numpy as np
 import pytest
 
-from sripple import SeabedProfile, synthetic_vertical_records, fdbf_power, pick_maximum
-from sripple import exact
+from sripple import (
+    SeabedProfile,
+    exact,
+    fdbf_power,
+    pick_maximum,
+    synthetic_vertical_records,
+)
 
 THIN = SeabedProfile.from_arrays([1.0], [33, 300], [1500, 1700], [1600, 1900], water_depth=10)
 

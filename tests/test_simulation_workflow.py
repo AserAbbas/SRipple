@@ -1,13 +1,14 @@
 """Independent physical and transform checks for surface multi-sensor records."""
 import numpy as np
 import pytest
+from _state_space_reference import boundary
 from scipy.integrate import quad
 from scipy.special import j1
+
 import sripple as pm
 from sripple import synthetics as sy
-from _state_space_reference import boundary
-from sripple.notebook import simulation as sim
 from sripple.notebook import helpers as ui
+from sripple.notebook import simulation as sim
 
 
 def model(wet=False,layered=False,*,loss=None):
@@ -35,17 +36,17 @@ def test_surface_response_independent_first_order_state_equations(wet,layered):
 
 def test_radial_angular_transform_sign_and_pressure_tail_transform():
     for x in (.1,1.,8.):
-        angular=quad(lambda theta:np.cos(theta)*np.sin(x*np.cos(theta)),0,2*np.pi,epsabs=1e-12)[0]/(2*np.pi)
+        angular=quad(lambda theta, x=x: np.cos(theta)*np.sin(x*np.cos(theta)),0,2*np.pi,epsabs=1e-12)[0]/(2*np.pi)
         assert angular==pytest.approx(j1(x),rel=1e-12)
     for z in (1.,10.,40.,50.,1000.):
-        reference=quad(lambda u:np.exp(-u)/np.sqrt(z*z+u*u),0,np.inf,epsabs=1e-13)[0]
+        reference=quad(lambda u, z=z: np.exp(-u)/np.sqrt(z*z+u*u),0,np.inf,epsabs=1e-13)[0]
         assert sy._pressure_transform(np.array([z]))[0]==pytest.approx(reference,rel=3e-11)
 
 
 @pytest.mark.parametrize('wet',[False,True])
 def test_integrated_vertical_matches_established_solver_and_duplicate_rows(wet):
     p=model(wet);r=[10,20,30]
-    old,checks=pm.synthetic_vertical_records(p,[5.],r,damping=.02,rtol=1e-5,return_info=True)
+    old,_checks=pm.synthetic_vertical_records(p,[5.],r,damping=.02,rtol=1e-5,return_info=True)
     new,info=pm.synthetic_sensor_records(p,[5.,5.],r,damping=.02,components=('uz','ux','exx'),rtol=1e-5,return_info=True)
     np.testing.assert_allclose(new['uz'][0],old[0],rtol=3e-5,atol=1e-18)
     for values in new.values():np.testing.assert_array_equal(values[0],values[1])
@@ -67,7 +68,7 @@ def test_sample_limit_and_cooperative_cancellation():
     for component in ('uz','ux'):
         with pytest.raises(RuntimeError,match='sample|grid'):
             pm.synthetic_sensor_records(model(),[5],[20],damping=.02,components=component,max_samples=32)
-    from sripple import CalculationCancelled,RunControl
+    from sripple import CalculationCancelled, RunControl
     events=[]
     def progress(event):events.append(event['phase'])
     with pytest.raises(CalculationCancelled):
@@ -79,7 +80,7 @@ def test_sample_limit_and_cooperative_cancellation():
 @pytest.mark.parametrize('kind',pm.SOURCE_KINDS)
 def test_actual_previewed_force_is_exactly_synthesized(kind):
     s=pm.prepare_source(kind,custom=lambda t:np.exp(-((t-.25)/.08)**2)*np.sin(2*np.pi*8*t))
-    t,traces,spectra=pm.synthesize_source_records(np.ones((len(s.active_frequencies),1)),s.active_frequencies,s)
+    _t,traces,_spectra=pm.synthesize_source_records(np.ones((len(s.active_frequencies),1)),s.active_frequencies,s)
     np.testing.assert_allclose(traces[:,0],s.force,rtol=0,atol=5e-16)
     assert abs(s.force.max())<=1.00000001 and np.max(abs(s.force))==pytest.approx(1.)
     assert abs(np.mean(s.force))<1e-15 and s.spectrum[0]==0 and s.spectrum[-1]==0
@@ -102,20 +103,20 @@ def test_sinusoid_analytic_derivatives_force_scaling_and_delay():
 
 
 @pytest.mark.parametrize('kwargs',[
-    dict(kind='sinusoid',frequency=8.1),dict(custom_periodic='False'),
-    dict(sample_interval=.006),dict(max_frequency=100),dict(kind='unknown'),
-    dict(kind='custom',custom=lambda t:np.zeros_like(t)),
-    dict(kind='custom',custom=lambda t:np.ones(3)),
-    dict(kind='custom',custom=lambda t:np.full_like(t,np.nan)),
-    dict(kind='custom',custom=lambda t:np.ones_like(t)*1j),
-    dict(kind='ormsby',ormsby_corners=(2,4,3,14))])
+    {'kind': 'sinusoid','frequency': 8.1},{'custom_periodic': 'False'},
+    {'sample_interval': .006},{'max_frequency': 100},{'kind': 'unknown'},
+    {'kind': 'custom','custom': lambda t:np.zeros_like(t)},
+    {'kind': 'custom','custom': lambda t:np.ones(3)},
+    {'kind': 'custom','custom': lambda t:np.full_like(t,np.nan)},
+    {'kind': 'custom','custom': lambda t:np.ones_like(t)*1j},
+    {'kind': 'ormsby','ormsby_corners': (2,4,3,14)}])
 def test_invalid_sources_fail_before_any_wavefield_solve(kwargs):
     with pytest.raises(ValueError):pm.prepare_source(**kwargs)
 
 
 def test_finite_gauge_and_cache_reuse_for_velocity_and_changed_source(tmp_path,monkeypatch):
     p=model(True,loss=.02);cache=sim.ResponseCache();s=pm.prepare_source('sinusoid',frequency=8)
-    groups=[dict(label='gauge',type='inline_strain',x_m=[10,20,30],gauge_length_m=2.)]
+    groups=[{'label': 'gauge','type': 'inline_strain','x_m': [10,20,30],'gauge_length_m': 2.}]
     result=sim.run_simulation(p,groups,s,cache=cache)
     assert result['solved_frequencies']==1
     assert '0' in result['integration_checks'][0]['observable_changes']['tail_range']
@@ -144,8 +145,8 @@ def test_receiver_validation_and_profile_panels():
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    for group in [dict(type='pressure',x_m=[20]),dict(type='vertical_displacement',x_m=[0]),
-                  dict(type='inline_strain',x_m=[1],gauge_length_m=2),dict(type='transverse_velocity',x_m=[20])]:
+    for group in [{'type': 'pressure','x_m': [20]},{'type': 'vertical_displacement','x_m': [0]},
+                  {'type': 'inline_strain','x_m': [1],'gauge_length_m': 2},{'type': 'transverse_velocity','x_m': [20]}]:
         with pytest.raises(ValueError):sim.receiver_groups(model(),[group])
     for density in (False,True):
         fig=ui.plot_profile_panels(model(),include_density=density)
@@ -158,8 +159,8 @@ def test_single_frequency_image_displays_array_power_instead_of_empty_mesh(monke
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     r=np.arange(20.,40.1,2.);frequency=8.;speed=200.
-    group=dict(label='Sine',component='uz',gauge_length_m=None,offset_m=r,
-        spectra=np.exp(2j*np.pi*frequency*r[None,:]/speed))
+    group={'label': 'Sine','component': 'uz','gauge_length_m': None,'offset_m': r,
+        'spectra': np.exp(2j*np.pi*frequency*r[None,:]/speed)}
     fig,data=sim.plot_dispersion(group,[frequency],velocity_min=100,velocity_max=400,velocity_step=1)
     assert data['raw_picks_m_s'][0]==pytest.approx(speed)
     assert np.isnan(data['picks_m_s'][0]) and not data['pick_usable'][0]

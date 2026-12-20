@@ -1,7 +1,8 @@
 """0.2.1 regression, analytical and workflow checks."""
+from dataclasses import replace
+
 import numpy as np
 import pytest
-from dataclasses import replace
 
 import sripple as sr
 from sripple import exact
@@ -105,7 +106,7 @@ def test_diagnostic_locations_and_duplicates(components):
 
 
 def test_custom_observable_is_not_a_receiver():
-    y, info = sr.synthetic_sensor_records(wet(), [10.], [3.,4.,5.], components="ux",
+    _y, info = sr.synthetic_sensor_records(wet(), [10.], [3.,4.,5.], components="ux",
         observables=lambda a,f: {"gauge": np.diff(a["ux"])}, return_info=True, rtol=.001)
     for steps in info[0]["convergence_drivers"].values():
         assert all(d["observable"]=="gauge" and d["offset_m"] is None for d in steps)
@@ -117,7 +118,7 @@ def test_known_controlling_receiver():
     a = {"uz": np.array([3.,4.]),"ux": np.array([1.,2.])}
     b = {"uz": np.array([3.,3.]),"ux": np.array([1.,1.])}
     _changes(a,b,log,"test",[5.,90.])
-    assert log["test"] == [dict(observable="ux", index=1, relative_change=.5, offset_m=90.)]
+    assert log["test"] == [{"observable": "ux", "index": 1, "relative_change": .5, "offset_m": 90.}]
 
 
 @pytest.mark.parametrize("law",["hysteretic","kjartansson"])

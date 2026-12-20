@@ -12,14 +12,17 @@ arbitrary-depth or arbitrary-force-direction source implementation.
 """
 
 from __future__ import annotations
+
 import warnings
 from copy import deepcopy
+
 import numpy as np
-from scipy.special import j0, j1, struve, y0, k0, k1
-from . import exact as ex
+from scipy.special import j0, j1, k0, k1, struve, y0
+
 from . import _waveform_checks as checks_wave
+from . import exact as ex
+from .control import checkpoint, controlled
 from .profile import complex_speeds
-from .control import controlled, checkpoint
 
 
 class SyntheticConvergenceError(RuntimeError):
@@ -65,7 +68,7 @@ def _impedance(profile, k, w, damping):
     for layer in reversed(profile.layers):
         vp, vs = complex_speeds(layer, damping)
         Ed, Eu, p, s = ex._wave_bases(k, w, vp, vs, layer.density)
-        Ud, Td, Uu, Tu = Ed[:, :2], Ed[:, 2:], Eu[:, :2], Eu[:, 2:]
+        Ud, Uu, Tu = Ed[:, :2], Eu[:, :2], Eu[:, 2:]
         local = _halfspace_impedance(layer, k, w, damping)
         # Reflection formulation (Kennett and Kerry, 1979). With Td = local @ Ud,
         # the following update is the one in exact.seabed_impedance written
@@ -460,12 +463,12 @@ def _changes(new, old, history, stage, offsets, receiver_floor=1e-6):
     key = max(out, key=out.get)
     index = indices[key]
     history.setdefault(stage, []).append(
-        dict(
-            observable=key,
-            index=index,
-            relative_change=out[key],
-            offset_m=None if offsets is None else float(offsets[index]),
-        )
+        {
+            "observable": key,
+            "index": index,
+            "relative_change": out[key],
+            "offset_m": None if offsets is None else float(offsets[index]),
+        }
     )
     return out
 
@@ -706,7 +709,7 @@ def synthetic_sensor_records(
         A = _Trapezoid(kernel, 0.0, kmax / na, na)
         B = _Tail(kernel, kmax, max(2 * kmax, 4 / r.min()), oscillation_step, max_samples - na)
 
-        def full():
+        def full(A=A, B=B, kernel=kernel):
             data = (A.value() + B.value()) / (2 * np.pi) + kernel.static
             return data * side if source_direction == "radial" else data
 
@@ -714,7 +717,7 @@ def synthetic_sensor_records(
         # A custom observable may reorder or combine receivers, even at equal length.
         physical_offsets = r if observables is None else None
 
-        def refine(region, operation):
+        def refine(region, operation, A=A, B=B, frequency=frequency):
             extra = region.growth(operation) if hasattr(region, "growth") else region.n
             if A.n + B.n + extra > max_samples:
                 raise SyntheticConvergenceError(
@@ -759,27 +762,27 @@ def synthetic_sensor_records(
             if max(tail_change.values()) < rtol:
                 tail_ok = True
                 break
-        record = dict(
-            receiver_floor=receiver_floor,
-            frequency=float(frequency),
-            range_converged=bool(range_ok),
-            step_converged=bool(step_ok and tail_ok),
-            range_change=max(range_change.values()),
-            step_change=max(max(pole_change.values()), max(tail_change.values())),
-            convergence_drivers=history,
-            observable_changes=dict(
-                pole_spacing=pole_change, tail_range=range_change, tail_spacing=tail_change
-            ),
-            k_max=float(B.end),
-            n_k=A.n + B.n,
-            pole_k_max=float(kmax),
-            tail_panels=len(B.panels),
-            components=list(components),
-            source_direction=source_direction,
-            method="shared multi-sensor integrator"
+        record = {
+            "receiver_floor": receiver_floor,
+            "frequency": float(frequency),
+            "range_converged": bool(range_ok),
+            "step_converged": bool(step_ok and tail_ok),
+            "range_change": max(range_change.values()),
+            "step_change": max(max(pole_change.values()), max(tail_change.values())),
+            "convergence_drivers": history,
+            "observable_changes": {
+                "pole_spacing": pole_change, "tail_range": range_change, "tail_spacing": tail_change
+            },
+            "k_max": float(B.end),
+            "n_k": A.n + B.n,
+            "pole_k_max": float(kmax),
+            "tail_panels": len(B.panels),
+            "components": list(components),
+            "source_direction": source_direction,
+            "method": "shared multi-sensor integrator"
             if source_direction == "vertical"
             else source_direction + " point force: SH plus P-SV angular projection",
-        )
+        }
         if not record["range_converged"] or not record["step_converged"]:
             if strict:
                 raise SyntheticConvergenceError(

@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from sripple.profile import SeabedProfile, Layer, HalfSpace
 from sripple import exact as ex
+from sripple.profile import HalfSpace, Layer, SeabedProfile
 
 
 def _halfspace_green(k, w, vp, vs, rho, dp, ds):

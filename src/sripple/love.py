@@ -9,13 +9,16 @@ Inviscid water exerts no SH traction and does not alter Love dispersion.
 """
 
 from __future__ import annotations
-from dataclasses import dataclass, field, asdict
+
+from dataclasses import asdict, dataclass, field
 from typing import Optional
+
 import numpy as np
 from scipy.optimize import brentq
-from .profile import complex_moduli
-from .control import controlled, checkpoint
+
 from . import _love_matching as matching
+from .control import checkpoint, controlled
+from .profile import complex_moduli
 
 
 @dataclass(frozen=True)
@@ -308,7 +311,7 @@ def _elastic_roots(profile, w, options, step_factor=1.0):
     hs = profile.halfspace
     vmin = profile.vs_min
     if not profile.layers or vmin >= hs.vs:
-        return np.empty(0), dict(count=0, cutoff_modes=0, phase_evaluations=0)
+        return np.empty(0), {"count": 0, "cutoff_modes": 0, "phase_evaluations": 0}
     lo = w / hs.vs
     hi = w / vmin
     cache = {}
@@ -329,7 +332,7 @@ def _elastic_roots(profile, w, options, step_factor=1.0):
     for rank in range(count):
         checkpoint("love_elastic_root", rank=rank, count=count)
 
-        def target(k):
+        def target(k, rank=rank):
             return phase(k) - rank * np.pi
 
         if target(lo) < 0 or target(hi) > 0:
@@ -358,12 +361,12 @@ def _elastic_roots(profile, w, options, step_factor=1.0):
             phases[len(roots) :] > ranks + 1e-8
         ):
             raise LoveError("Love root interval changed under phase refinement")
-    return roots, dict(
-        count=len(roots),
-        cutoff_modes=cutoff,
-        phase_evaluations=len(cache),
-        phase_refinement_passed=True,
-    )
+    return roots, {
+        "count": len(roots),
+        "cutoff_modes": cutoff,
+        "phase_evaluations": len(cache),
+        "phase_refinement_passed": True,
+    }
 
 
 def _residual(profile, k, w, damping, fraction=1.0):
@@ -504,6 +507,7 @@ def _solve_frequency(profile, w, frequency, damping, options, has_loss):
     row = []
     stats = {}
     qs = None
+    failure = "Love continuation returned no roots"
     path_failures = {}
     if len(seeds):
         try:
@@ -534,30 +538,30 @@ def _solve_frequency(profile, w, frequency, damping, options, has_loss):
                                 "Duplicate final Love root; branch identity is unresolved"
                             )
                 qs = fine
-                stats = dict(
-                    coarse=stats,
-                    fine=checked,
-                    relative_path_change=float(np.max(path_change)),
-                    relative_path_changes=path_change.tolist(),
-                    unresolved_mode_ranks=sorted(path_failures),
-                )
+                stats = {
+                    "coarse": stats,
+                    "fine": checked,
+                    "relative_path_change": float(np.max(path_change)),
+                    "relative_path_changes": path_change.tolist(),
+                    "unresolved_mode_ranks": sorted(path_failures),
+                }
         except LoveError as error:
             ok = False
             qs = None
             failure = str(error)
         for j, seed in enumerate(seeds):
-            item = dict(
-                seed=float(seed),
-                k=complex(np.nan, np.nan),
-                tracked=complex(np.nan, np.nan),
-                qh=None,
-                coefficient=np.nan,
-                residual=np.nan,
-                accepted=False,
-                status="unresolved",
-                message="",
-                residue_error=None,
-            )
+            item = {
+                "seed": float(seed),
+                "k": complex(np.nan, np.nan),
+                "tracked": complex(np.nan, np.nan),
+                "qh": None,
+                "coefficient": np.nan,
+                "residual": np.nan,
+                "accepted": False,
+                "status": "unresolved",
+                "message": "",
+                "residue_error": None,
+            }
             if qs is None:
                 item["message"] = failure
             else:
@@ -612,18 +616,18 @@ _RESOLVED = ("accepted", "unranked", "nondecaying", "nonpassive")
 
 def _classify_root(profile, w, damping, options, seed, q, label):
     """Build one slot from a corrected full-loss root, with the standard checks."""
-    item = dict(
-        seed=float(seed),
-        k=complex(np.nan, np.nan),
-        tracked=complex(np.nan, np.nan),
-        qh=None,
-        coefficient=np.nan,
-        residual=np.nan,
-        accepted=False,
-        status="unresolved",
-        message="",
-        residue_error=None,
-    )
+    item = {
+        "seed": float(seed),
+        "k": complex(np.nan, np.nan),
+        "tracked": complex(np.nan, np.nan),
+        "qh": None,
+        "coefficient": np.nan,
+        "residual": np.nan,
+        "accepted": False,
+        "status": "unresolved",
+        "message": "",
+        "residue_error": None,
+    }
     boundary = matching.Boundary(profile, w, damping, 1.0, q)
     vector, residual = boundary.mode()
     k = boundary.k
@@ -671,7 +675,7 @@ def _side_roots(profile, frequency, damping, options, has_loss, step, sign, coun
     """Predict and correct all full-loss roots at frequency from one side."""
     near = []
     for multiple in (2.0, 1.0):
-        row, check, ok = _solve_frequency(
+        row, _check, _ok = _solve_frequency(
             profile,
             2 * np.pi * frequency * (1 + sign * multiple * step),
             frequency * (1 + sign * multiple * step),
@@ -714,12 +718,12 @@ def _rescue_frequency(profile, frequency, damping, options, has_loss, row):
             roots, reason = _side_roots(
                 profile, frequency, damping, options, has_loss, step, sign, count
             )
-            attempts.append(dict(step=step, side=name, result=reason))
+            attempts.append({"step": step, "side": name, "result": reason})
             if roots is not None:
                 sides[name] = (step, roots)
                 break
         if name not in sides:
-            return None, dict(applied=False, attempts=attempts)
+            return None, {"applied": False, "attempts": attempts}
     (step_below, below), (step_above, above) = sides["below"], sides["above"]
     kb = np.array([matching.horizontal_k(profile, w, damping, 1.0, q) for q in below])
     ka = np.array([matching.horizontal_k(profile, w, damping, 1.0, q) for q in above])
@@ -728,8 +732,8 @@ def _rescue_frequency(profile, frequency, damping, options, has_loss, row):
     if len(set(pair.tolist())) != count or np.any(
         distance[np.arange(count), pair] > options.velocity_rtol
     ):
-        attempts.append(dict(side="both", result="the two directions give different root sets"))
-        return None, dict(applied=False, attempts=attempts)
+        attempts.append({"side": "both", "result": "the two directions give different root sets"})
+        return None, {"applied": False, "attempts": attempts}
     used = set()
     for j, x in enumerate(row):
         if x["status"] in _RESOLVED:
@@ -737,11 +741,11 @@ def _rescue_frequency(profile, frequency, damping, options, has_loss, row):
             m = int(np.argmin(d))
             if d[m] > options.velocity_rtol or m in used:
                 attempts.append(
-                    dict(
-                        side="both", result="recovered set disagrees with a loss-continuation root"
-                    )
+                    {
+                        "side": "both", "result": "recovered set disagrees with a loss-continuation root"
+                    }
                 )
-                return None, dict(applied=False, attempts=attempts)
+                return None, {"applied": False, "attempts": attempts}
             used.add(m)
     new_row = []
     recovered = []
@@ -752,12 +756,12 @@ def _rescue_frequency(profile, frequency, damping, options, has_loss, row):
             continue
         if j in used:
             attempts.append(
-                dict(
-                    side="both",
-                    result="recovered root of this rank is already claimed by a loss-continuation root",
-                )
+                {
+                    "side": "both",
+                    "result": "recovered root of this rank is already claimed by a loss-continuation root",
+                }
             )
-            return None, dict(applied=False, attempts=attempts)
+            return None, {"applied": False, "attempts": attempts}
         used.add(j)
         try:
             item = _classify_root(
@@ -770,21 +774,21 @@ def _rescue_frequency(profile, frequency, damping, options, has_loss, row):
                 bool(pair[j] == j),
             )
         except (ValueError, LoveError, np.linalg.LinAlgError) as error:
-            attempts.append(dict(side="both", result="recovered root failed checks: " + str(error)))
-            return None, dict(applied=False, attempts=attempts)
+            attempts.append({"side": "both", "result": "recovered root failed checks: " + str(error)})
+            return None, {"applied": False, "attempts": attempts}
         new_row.append(item)
         recovered.append(j)
         if item["status"] == "unranked":
             unranked.append(j)
-    attempts.append(dict(side="both", result="recovered"))
-    return new_row, dict(
-        applied=True,
-        step_below=step_below,
-        step_above=step_above,
-        recovered_ranks=recovered,
-        unranked_ranks=unranked,
-        attempts=attempts,
-    )
+    attempts.append({"side": "both", "result": "recovered"})
+    return new_row, {
+        "applied": True,
+        "step_below": step_below,
+        "step_above": step_above,
+        "recovered_ranks": recovered,
+        "unranked_ranks": unranked,
+        "attempts": attempts,
+    }
 
 
 @controlled
@@ -912,26 +916,26 @@ def compute_love_modes(
             status[i, j] = x["status"]
     from .version import __version__
 
-    diagnostics = dict(
-        accuracy=dict(
-            converged=all_ok,
-            method="refined Sturm brackets, stable SH interfaces, per-branch verified collective signed-q paths and residue-integral checks",
-        ),
-        frequencies=[check for row, check in rows],
-        mode_checks=[
+    diagnostics = {
+        "accuracy": {
+            "converged": all_ok,
+            "method": "refined Sturm brackets, stable SH interfaces, per-branch verified collective signed-q paths and residue-integral checks",
+        },
+        "frequencies": [check for row, check in rows],
+        "mode_checks": [
             [
-                dict(
-                    accepted=x["accepted"],
-                    status=x["status"],
-                    message=x["message"],
-                    residue_check_change=x["residue_error"],
-                    halfspace_q=None if x["qh"] is None else [x["qh"].real, x["qh"].imag],
-                )
+                {
+                    "accepted": x["accepted"],
+                    "status": x["status"],
+                    "message": x["message"],
+                    "residue_check_change": x["residue_error"],
+                    "halfspace_q": None if x["qh"] is None else [x["qh"].real, x["qh"].imag],
+                }
                 for x in row
             ]
             for row, check in rows
         ],
-    )
+    }
     result = LoveModeResult(
         profile=profile,
         frequency=f.copy(),
@@ -944,15 +948,15 @@ def compute_love_modes(
         damping=float(damping),
         options=options,
         diagnostics=diagnostics,
-        run_metadata=dict(
-            version=__version__,
-            options=asdict(options),
-            water_SH_traction="zero; inviscid slip",
-            coefficient_definition="abs(k * residue(G_SH)); Love-only ranking",
-            unique_frequency_count=len(cache),
-            exclusion_policy="resolved non-decaying/nonpassive continuations are retained as diagnostics, not accepted trapped modes",
-            failure_policy="final path discrepancies and coefficient failures are local to their branches; a frequency with unresolved slots is retried by verified two-sided frequency continuation; roots whose local rank differs between directions are accepted as unranked; slots that remain unresolved fail strict checks",
-        ),
+        run_metadata={
+            "version": __version__,
+            "options": asdict(options),
+            "water_SH_traction": "zero; inviscid slip",
+            "coefficient_definition": "abs(k * residue(G_SH)); Love-only ranking",
+            "unique_frequency_count": len(cache),
+            "exclusion_policy": "resolved non-decaying/nonpassive continuations are retained as diagnostics, not accepted trapped modes",
+            "failure_policy": "final path discrepancies and coefficient failures are local to their branches; a frequency with unresolved slots is retried by verified two-sided frequency continuation; roots whose local rank differs between directions are accepted as unranked; slots that remain unresolved fail strict checks",
+        },
         branch_status=status,
         tracked_wavenumber=tracked,
     )
@@ -1051,7 +1055,7 @@ def love_mode_shape(result, *, frequency_index=0, mode_index=0, max_depth=None, 
     mu = _material(p.halfspace, result.damping, 1.0)
     qh = _q([k], w, mu, p.halfspace.density)[0]
     boundary = matching.Boundary(p, w, result.damping, 1.0, qh)
-    vector, residual = boundary.mode()
+    vector, _residual = boundary.mode()
     base = sum(layer.thickness for layer in p.layers)
     end = base + max(10.0, 3 / max(qh.real, 1e-12)) if max_depth is None else float(max_depth)
     if not np.isfinite(end) or end <= base:

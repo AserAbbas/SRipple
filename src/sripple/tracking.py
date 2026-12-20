@@ -5,8 +5,8 @@ from dataclasses import asdict, dataclass, replace
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from .control import checkpoint, controlled
 from .continuum import ContinuumError, mode_shape, solve_continuum_modes
+from .control import checkpoint, controlled
 from .tlm import MeshLimitError, ModalResult, compute_modes
 from .version import __version__
 
@@ -214,9 +214,9 @@ def _failed_new_seed(left, trial, right, direct, opt):
             or any(second[j][0] not in first or first[second[j][0]][0] != link[0]
                    for j, link in direct.items())):
         return None
-    return dict(frequency=trial.f, elastic_rank=int(trial.ranks[i]),
-                message=str(trial.status[i]), real_k=float(trial.k[i].real),
-                attenuation_np_m=float(trial.k[i].imag))
+    return {'frequency': trial.f, 'elastic_rank': int(trial.ranks[i]),
+                'message': str(trial.status[i]), 'real_k': float(trial.k[i].real),
+                'attenuation_np_m': float(trial.k[i].imag)}
 
 
 def _refine(result, rows, grid, opt, damping):
@@ -305,11 +305,11 @@ def _assemble(result, rows, history, final, opt, inverse):
                 len(current) == len(previous) + 1 and
                 len(final.get(f, {})) == len(previous)):
             new = next(j for j in current if j not in final.get(f, {}))
-            starts.append(dict(branch_id=current[new], lower_hz=left.f, upper_hz=f,
-                               elastic_rank=int(row.ranks[new]),
-                               velocity_m_s=float(2*np.pi*f/row.k[new].real),
-                               attenuation_np_m=float(row.k[new].imag),
-                               mesh_checked=bool(left.checked and row.checked)))
+            starts.append({'branch_id': current[new], 'lower_hz': left.f, 'upper_hz': f,
+                               'elastic_rank': int(row.ranks[new]),
+                               'velocity_m_s': float(2*np.pi*f/row.k[new].real),
+                               'attenuation_np_m': float(row.k[new].imag),
+                               'mesh_checked': bool(left.checked and row.checked)})
         previous = current
         left = row
     keys = ('frequency', 'branch_id', 'elastic_rank', 'k', 'requested', 'mesh_checked',
@@ -317,9 +317,9 @@ def _assemble(result, rows, history, final, opt, inverse):
     types = (float, int, int, complex, bool, bool, 'U120', float, float, float)
     table = {key: np.asarray([v[i] for v in samples], dtype=dtype)
              for i, (key, dtype) in enumerate(zip(keys, types))}
-    return dict(version=__version__, options=asdict(opt), branch_id=ids, samples=table,
-                branch_count=count, refinement=history, seed_starts=starts,
-                extra_frequencies=np.array(sorted(f for f in rows if not rows[f].requested), float))
+    return {'version': __version__, 'options': asdict(opt), 'branch_id': ids, 'samples': table,
+                'branch_count': count, 'refinement': history, 'seed_starts': starts,
+                'extra_frequencies': np.array(sorted(f for f in rows if not rows[f].requested), float)}
 
 
 @controlled

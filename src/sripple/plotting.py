@@ -141,6 +141,7 @@ def plot_mode_shapes(shapes):
     Relative physical solid displacements versus depth, each mode normalized separately.
     """
     import matplotlib.pyplot as plt
+
     from .continuum import ModeShape
     shapes=list(shapes)
     if not shapes or not all(isinstance(shape,ModeShape) for shape in shapes):
@@ -188,6 +189,7 @@ def plot_displacement(shape,*,wavelengths=2.,phase_degrees=0.,samples=161):
     Two components of one relative single-mode plane-wave displacement snapshot.
     """
     import matplotlib.pyplot as plt
+
     from .continuum import displacement_snapshot
     if not np.isfinite(wavelengths) or wavelengths<=0:raise ValueError('wavelengths must be positive and finite')
     if isinstance(samples,(bool,np.bool_)) or int(samples)!=samples or samples<3:raise ValueError('samples must be an integer >= 3')
@@ -317,6 +319,7 @@ def plot_love_modes(result,*,frequency_limits=None,velocity_limits=None,attenuat
     Checked Love curves and Love-only coefficient ranking; colours match panels.
     """
     import matplotlib.pyplot as plt
+
     from .love import LoveModeResult
     if not isinstance(result,LoveModeResult):raise TypeError('Supply a LoveModeResult')
     if not result.diagnostics.get('accuracy',{}).get('converged',False):
@@ -391,6 +394,7 @@ def plot_love_shapes(shapes):
     Relative transverse Love displacement versus solid depth.
     """
     import matplotlib.pyplot as plt
+
     from .love import LoveModeShape
     shapes=list(shapes)
     if not shapes or not all(isinstance(s,LoveModeShape) for s in shapes):raise ValueError('Supply LoveModeShape objects')
@@ -401,7 +405,11 @@ def plot_love_shapes(shapes):
         axes[1].plot(shape.ut.real,shape.depth,color=color,label=label)
     axes[0].set(xlabel='Relative transverse magnitude',ylabel='Depth below solid surface (m)',title='Love-mode magnitude')
     axes[1].set(xlabel='Relative transverse displacement',title='Phase-aligned real displacement')
-    for ax in axes:ax.invert_yaxis() if not ax.yaxis_inverted() else None;ax.grid(alpha=.2);ax.legend(fontsize=8)
+    for ax in axes:
+        if not ax.yaxis_inverted():
+            ax.invert_yaxis()
+        ax.grid(alpha=.2)
+        ax.legend(fontsize=8)
     fig.suptitle('Each mode normalized over the plotted depth; water has no SH displacement',fontsize=10)
     fig.tight_layout();return fig
 

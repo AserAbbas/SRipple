@@ -21,9 +21,10 @@ def _disba_modes(profile, f, nmodes=8):
     for m in range(nmodes):
         try:
             c = pd(np.array([1 / f]), mode=m, wave="rayleigh")
-        except Exception:
-            continue
-        if len(c.velocity):
+        except disba.DispersionError:
+            # A higher mode may have no solution at this frequency.
+            c = None
+        if c is not None and len(c.velocity):
             v = c.velocity[0] * 1e3
             if not out or abs(v - out[-1]) > 0.02:      # disba sometimes repeats a mode
                 out.append(v)

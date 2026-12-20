@@ -2,7 +2,12 @@
 import numpy as np
 import pytest
 
-from sripple import SeabedProfile, synthetic_vertical_records, ricker_spectrum, to_time_domain
+from sripple import (
+    SeabedProfile,
+    ricker_spectrum,
+    synthetic_vertical_records,
+    to_time_domain,
+)
 
 
 def test_traces_move_out():

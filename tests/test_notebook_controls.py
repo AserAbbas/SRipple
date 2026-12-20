@@ -1,17 +1,20 @@
 """Regression tests for SRipple's notebook inputs and view-only controls."""
 from pathlib import Path
+
+import matplotlib
 import numpy as np
 import pytest
-import matplotlib
+
 matplotlib.use("Agg")  # Standalone tests must also work on systems without Tcl/Tk.
 from matplotlib import pyplot as plt
+
 from sripple.notebook import helpers as ui
 from sripple.notebook import simulation as sim
 
 
 def model(**options):
-    return ui.make_profile([dict(thickness=10., vs=200., vp=400., density=1800., dp=.01, ds=.025)],
-                           dict(vs=800., vp=1600., density=1800., dp=.0063, ds=.0063),
+    return ui.make_profile([{"thickness": 10., "vs": 200., "vp": 400., "density": 1800., "dp": .01, "ds": .025}],
+                           {"vs": 800., "vp": 1600., "density": 1800., "dp": .0063, "ds": .0063},
                            water_depth_m=options.pop('depth',None), **options)
 
 
@@ -70,7 +73,7 @@ def test_hidden_winner_still_used():
 
 
 def test_radial_receiver_and_water_colour():
-    g=[dict(type='radial_velocity',x_m=[2.,4.,6.])]
+    g=[{"type": 'radial_velocity',"x_m": [2.,4.,6.]}]
     p=model(depth=10.)
     with pytest.raises(ValueError,match='inline'):
         sim.receiver_groups(p,g,source_direction='unknown')
@@ -84,7 +87,6 @@ def test_radial_receiver_and_water_colour():
 
 def test_mode_credits_distinguish_land_water_and_sensors():
     import json
-    from pathlib import Path
     dry, wet = model(), model(depth=10.)
     doi_url = "https://doi.org/10.5281/zenodo.25410573"
     assert doi_url in ui.mode_citation(dry, 'vertical', 'uz')
@@ -112,7 +114,7 @@ def test_mode_credits_distinguish_land_water_and_sensors():
     ([[20, 22, 24], [20, 22, 24], [21, 23, 25]], False, 2),
 ])
 def test_receiver_layout_panels(positions, show, panels):
-    groups = [dict(label=f"Group {i+1}", type="vertical_displacement", x_m=x)
+    groups = [{"label": f"Group {i+1}", "type": "vertical_displacement", "x_m": x}
               for i, x in enumerate(positions)]
     fig = sim.plot_geometry(model(), groups, show_identical_rows=show)
     try:
@@ -135,6 +137,6 @@ def test_receiver_layout_panels(positions, show, panels):
 
 
 def test_invalid_layout_flag_is_actionable():
-    groups = [dict(type="vertical_displacement", x_m=[20, 21])]
+    groups = [{"type": "vertical_displacement", "x_m": [20, 21]}]
     with pytest.raises(ValueError, match="SHOW_IDENTICAL_RECEIVER_ROWS.*True or False"):
         sim.plot_geometry(model(), groups, show_identical_rows="False")

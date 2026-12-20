@@ -7,10 +7,12 @@ q_H=0 is regular, unlike differentiating k at a half-space branch point.
 """
 
 from functools import lru_cache
+
 import numpy as np
 from scipy.optimize import root
-from .profile import complex_moduli
+
 from .control import checkpoint
+from .profile import complex_moduli
 
 
 @lru_cache(maxsize=256)
@@ -116,13 +118,13 @@ class Boundary:
             raise ValueError("Non-finite SH interface matrix")
 
     def mode(self):
-        U, s, Vh = np.linalg.svd(self.matrix)
+        _U, s, Vh = np.linalg.svd(self.matrix)
         return Vh[-1].conj(), float(s[-1] / max(s[0], np.finfo(float).tiny))
 
     def surface_displacement(self, vector):
         if not self.layers:
             return vector[-1] / self.half_norm
-        layer, mu, q, norm, fields = self.layers[0]
+        layer, _mu, q, norm, fields = self.layers[0]
         x = q * layer.thickness
         if abs(x.real) < 2:
             return fields[0, 0] @ vector[:2]
@@ -178,7 +180,7 @@ class Frame:
     """A mode-local Schur complement with all other singular directions removed."""
 
     def __init__(self, boundary):
-        U, s, Vh = np.linalg.svd(boundary.matrix)
+        U, _s, Vh = np.linalg.svd(boundary.matrix)
         self.left = U.conj().T
         self.right = Vh.conj().T
 
@@ -250,7 +252,7 @@ def polish(profile, w, damping, fraction, qh, options):
 
 def tangent(profile, w, damping, fraction, qh):
     base = Boundary(profile, w, damping, fraction, qh)
-    U, s, Vh = np.linalg.svd(base.matrix)
+    U, _s, Vh = np.linalg.svd(base.matrix)
     left = U[:, -1].conj()
     right = Vh[-1].conj()
     h = 1e-6 * max(abs(base.k), abs(qh), 1e-12)
@@ -290,7 +292,7 @@ def continue_modes(profile, w, damping, seeds, options, step_factor=1.0):
         shear(m, damping, 0.0) == shear(m, damping, 1.0) for m in profile.layers + (hs,)
     )
     if unchanged:
-        return qs, dict(accepted_steps=0, retried_steps=0, minimum_step=0.0)
+        return qs, {"accepted_steps": 0, "retried_steps": 0, "minimum_step": 0.0}
     fraction = 0.0
     step = options.continuation_step * step_factor
     accepted = retried = 0
@@ -312,7 +314,7 @@ def continue_modes(profile, w, damping, seeds, options, step_factor=1.0):
         valid = True
         try:
             for j, prediction in enumerate(predicted):
-                q, b, vector, residual = polish(
+                q, b, _vector, _residual = polish(
                     profile, w, damping, next_fraction, prediction, options
                 )
                 if (
@@ -347,7 +349,7 @@ def continue_modes(profile, w, damping, seeds, options, step_factor=1.0):
         if accepted + retried > options.max_continuation_steps:
             raise ValueError("SH continuation work limit exceeded")
         step = min(options.continuation_step * step_factor, trial * 1.5)
-    return qs, dict(accepted_steps=accepted, retried_steps=retried, minimum_step=float(minimum))
+    return qs, {"accepted_steps": accepted, "retried_steps": retried, "minimum_step": float(minimum)}
 
 
 @lru_cache(maxsize=4)

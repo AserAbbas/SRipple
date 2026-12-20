@@ -1,12 +1,29 @@
 """Run provenance, controls, persistence, confidence and performance guards."""
+import json
 from dataclasses import replace
 from threading import Event
-import json
+
 import numpy as np
 import pytest
-from sripple import (HalfSpace,Layer,Water,SeabedProfile,MeshOptions,ModalResult,
-    compute_modes,compute_modes_auto,AccuracyOptions,AccuracyError,RunControl,
-    CalculationCancelled,CalculationTimeout,ElasticReferenceCache,save_result,load_result)
+
+from sripple import (
+    AccuracyError,
+    AccuracyOptions,
+    CalculationCancelled,
+    CalculationTimeout,
+    ElasticReferenceCache,
+    HalfSpace,
+    Layer,
+    MeshOptions,
+    ModalResult,
+    RunControl,
+    SeabedProfile,
+    Water,
+    compute_modes,
+    compute_modes_auto,
+    load_result,
+    save_result,
+)
 
 
 def model():return SeabedProfile((),HalfSpace(200,400,1800))
@@ -40,9 +57,9 @@ def test_full_result_roundtrip_includes_fallback_damping(tmp_path):
 def test_confidence_flags_near_ties_and_unverified_frequencies():
     r=ModalResult(np.array([1.,2.,3.,4.]),np.array([[180,190]]*4),
         {'uz':np.array([[1.,.999],[1.,.8],[0.,0.],[1.,.5]])},model(),
-        tracking_ok=np.ones((4,2),bool),diagnostics={'accuracy':dict(
-            frequency_converged=np.array([True,True,True,False]),
-            amplitudes_checked=True,tolerances={'amplitude_rtol':.005})})
+        tracking_ok=np.ones((4,2),bool),diagnostics={'accuracy':{
+            'frequency_converged': np.array([True,True,True,False]),
+            'amplitudes_checked': True,'tolerances': {'amplitude_rtol':.005}}})
     c=r.predominant_confidence()
     assert c['near_tie'].tolist()==[True,False,False,False]
     assert c['reliable'].tolist()==[False,True,False,False]
@@ -122,7 +139,7 @@ def test_reusable_cache_reduces_eigenproblems_without_changing_results():
         control=RunControl()
         r=compute_modes_auto(p,[10],damping=damping,cache=cache,control=control)
         return r,control.eigenproblems
-    cold,ncold=run(.02,cache)
+    _cold,_ncold=run(.02,cache)
     warm,nwarm=run(.03,cache)
     plain,nplain=run(.03,None)
     assert cache.stats()['hits']>0 and nwarm<nplain

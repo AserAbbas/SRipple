@@ -35,7 +35,7 @@ def test_non_finite_inputs_rejected(bad):
 
 def test_compute_modes_input_validation():
     p = SeabedProfile.from_arrays(*MODEL_I)
-    for kw in (dict(damping=float("nan")), dict(damping=-0.01), dict(n_jobs=0), dict(vmax=0.0)):
+    for kw in ({"damping": float("nan")}, {"damping": -0.01}, {"n_jobs": 0}, {"vmax": 0.0}):
         with pytest.raises(ValueError):
             tlm.compute_modes(p, [20.0], **kw)
     for f in ([], [float("nan")], [-1.0]):

@@ -1,14 +1,19 @@
 """Regression tests for the remaining second-review items (0.1.5)."""
 import numpy as np
 import pytest
-
-from sripple import tlm
-from sripple.profile import HalfSpace, Layer, SeabedProfile, complex_moduli, dp_from_bulk_shear
-
 from _reference import continuum_root, halfspace_green
 
+from sripple import tlm
+from sripple.profile import (
+    HalfSpace,
+    Layer,
+    SeabedProfile,
+    complex_moduli,
+    dp_from_bulk_shear,
+)
+
 WET_REV = ([6, 8], [250, 130, 350], [1600, 1520, 1750], [1900, 1700, 1950])
-HIGH_LOSS = dict(water_depth=10, dp=[0.02, 0.02, 0.01], ds=[0.10, 0.30, 0.02])
+HIGH_LOSS = {"water_depth": 10, "dp": [0.02, 0.02, 0.01], "ds": [0.10, 0.30, 0.02]}
 
 
 # ---------------------------------------------------------------- constitutive dissipation
@@ -209,7 +214,9 @@ def _patched(monkeypatch, which, rows, slots):
     """Inject failures into the base run ("base") or the halved-PMDL variant
     ("pml_half") inside convergence_check."""
     orig = tlm.compute_modes
-    def fake(profile, f, mesh=tlm.MeshOptions(), *a, **k):
+    default_mesh = tlm.MeshOptions()
+
+    def fake(profile, f, mesh=default_mesh, *a, **k):
         r = orig(profile, f, mesh, *a, **k)
         base = tlm._resolve_mesh(profile, np.asarray(f), None)
         is_base = mesh == base
@@ -219,7 +226,7 @@ def _patched(monkeypatch, which, rows, slots):
     monkeypatch.setattr(tlm, "compute_modes", fake)
 
 
-P_MOD = dict(water_depth=10, dp=[0.01] * 3, ds=[0.03, 0.05, 0.01])
+P_MOD = {"water_depth": 10, "dp": [0.01] * 3, "ds": [0.03, 0.05, 0.01]}
 
 
 def test_convergence_check_ordinary_case_valid():

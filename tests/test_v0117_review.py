@@ -1,18 +1,23 @@
 """Regression checks for the 0.1.16 review and notebook usability changes."""
-from pathlib import Path
 import inspect
 import warnings
+from pathlib import Path
+
+import matplotlib
 import numpy as np
 import pytest
-import matplotlib
+
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+
 import sripple as pm
-from sripple import love
 from sripple import _love_matching as matching
+from sripple import love
+
 ROOT=Path(__file__).resolve().parents[1]
 from sripple.notebook import helpers as ui
 from sripple.notebook import simulation as sim
+
 
 def model():
     return pm.SeabedProfile.from_arrays([10.],[150.,400.],[500.,800.],[1800.,2000.],dp=[.02,.02],ds=[.03,.02])
@@ -60,7 +65,7 @@ def test_das_empty_complex_mode_slots_do_not_warn_or_change_finite_values():
 def test_dispersion_masks_short_aperture_picks_but_retains_power_and_raw_values(monkeypatch):
     monkeypatch.setattr(ui,'notice',lambda *args,**kwargs:None)
     f=np.array([.5,2.,10.,20.]);r=np.arange(20.,80.01,2.)
-    group=dict(offset_m=r,spectra=np.exp(2j*np.pi*f[:,None]*r/200),label='test',component='uz',gauge_length_m=None)
+    group={'offset_m': r,'spectra': np.exp(2j*np.pi*f[:,None]*r/200),'label': 'test','component': 'uz','gauge_length_m': None}
     fig,data=sim.plot_dispersion(group,f,velocity_min=80,velocity_max=600,velocity_step=2)
     np.testing.assert_allclose(data['raw_picks_m_s'],200.)
     assert data['pick_usable'].tolist()==[False,False,True,True]
@@ -73,7 +78,7 @@ def test_dispersion_masks_short_aperture_picks_but_retains_power_and_raw_values(
 def test_dispersion_boundary_maximum_is_hidden_with_aperture_screen_disabled(monkeypatch):
     monkeypatch.setattr(ui,'notice',lambda *args,**kwargs:None)
     f=np.array([10.]);r=np.arange(20.,80.01,2.)
-    group=dict(offset_m=r,spectra=np.exp(2j*np.pi*f[:,None]*r/700),label='boundary',component='uz',gauge_length_m=None)
+    group={'offset_m': r,'spectra': np.exp(2j*np.pi*f[:,None]*r/700),'label': 'boundary','component': 'uz','gauge_length_m': None}
     fig,data=sim.plot_dispersion(group,f,min_aperture_wavelengths=0)
     assert data['raw_picks_m_s'][0]==600 and np.isnan(data['picks_m_s'][0])
     plt.close(fig)
@@ -147,7 +152,7 @@ def test_notebooks_expose_output_folder_and_function_help():
 
 def test_geometry_water_label_is_inside_axes():
     p=pm.SeabedProfile(model().layers,model().halfspace,pm.Water(10.))
-    fig=sim.plot_geometry(p,[dict(label='receivers',type='vertical_displacement',x_m=[20.,40.,60.])])
+    fig=sim.plot_geometry(p,[{'label': 'receivers','type': 'vertical_displacement','x_m': [20.,40.,60.]}])
     ax=fig.axes[0];text=next(x for x in ax.texts if x.get_text()=='Water');lo,hi=ax.get_xlim()
     assert lo<text.get_position()[0]<hi and text.get_clip_on()
     plt.close(fig)

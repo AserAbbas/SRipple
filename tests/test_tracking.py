@@ -1,10 +1,11 @@
 """Regression checks for frequency continuation and its separation from rank."""
 from dataclasses import replace
+
 import numpy as np
 import pytest
 
 import sripple as sr
-from sripple.tracking import _Row, _match
+from sripple.tracking import _match, _Row
 
 
 @pytest.fixture(scope='module')
@@ -86,8 +87,8 @@ def test_control(raw):
         sr.track_branches(raw, control=sr.RunControl(cancel=lambda: True))
 
 
-@pytest.mark.parametrize('kw', [dict(min_mac=1.1), dict(max_step=0), dict(max_extra=True),
-                                dict(max_depth=-1), dict(samples_per_layer=3), dict(min_step_hz=np.nan)])
+@pytest.mark.parametrize('kw', [{'min_mac': 1.1}, {'max_step': 0}, {'max_extra': True},
+                                {'max_depth': -1}, {'samples_per_layer': 3}, {'min_step_hz': np.nan}])
 def test_bad_options(kw):
     with pytest.raises(ValueError):
         sr.TrackingOptions(**kw)
