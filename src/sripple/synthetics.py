@@ -59,12 +59,18 @@ def _impedance(profile, k, w, damping):
                 critical = w / np.real(v)
                 near = abs(k - critical) <= 1e-10 * critical
                 k[near] = critical * (1 + 1e-9)
+    # Jiang et al. (2025), Eq. 5: outgoing half-space impedance T U^-1.
+    # Here the closed form avoids cancellation at large horizontal k.
     Z = _halfspace_impedance(profile.halfspace, k, w, damping)
     for layer in reversed(profile.layers):
         vp, vs = complex_speeds(layer, damping)
         Ed, Eu, p, s = ex._wave_bases(k, w, vp, vs, layer.density)
         Ud, Td, Uu, Tu = Ed[:, :2], Ed[:, 2:], Eu[:, :2], Eu[:, 2:]
         local = _halfspace_impedance(layer, k, w, damping)
+        # Reflection formulation (Kennett and Kerry, 1979). With Td = local @ Ud,
+        # the following update is the one in exact.seabed_impedance written
+        # as a correction to the local impedance. See METHODS.md for the
+        # relation to the propagator recursion in Jiang et al. (2025), Eq. 7.
         R = -np.linalg.solve(Tu - Z @ Uu, (local - Z) @ Ud)
         decay = np.column_stack((np.exp(-p * layer.thickness), np.exp(-s * layer.thickness)))
         Rt = decay[:, :, None] * R * decay[:, None, :]
@@ -160,7 +166,8 @@ class _Kernel:
             q = k[start : start + self.chunk]
             gx, gz, gp = _surface_response(self.profile, q, self.w, self.damping)
             x = np.outer(q, self.r)
-            # Cylindrical transform context: Wu et al. (2025), Eq. 1 (METHODS.md).
+            # Fourier-Bessel synthesis: Kennett (1980). For the vertical
+            # point-force transform see Wu et al. (2025), Eq. 1 (METHODS.md).
             # SRipple integrates over positive real k, with J0 for vertical and
             # J1 for radial motion. dJ1(x)/dx = J0(x)-J1(x)/x gives strain.
             B0 = j0(x) if need0 else None

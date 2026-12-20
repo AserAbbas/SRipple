@@ -123,4 +123,4 @@ If you use SRipple in your research, teaching, or professional consulting, pleas
 
 **Other sensors and forces** · Cite SRipple for the extensions to radial motion, strain, pressure and inline excitation. [Lellouch et al. (2024), Eq. 1](https://doi.org/10.1029/2023GL105885) describe directional factors for Rayleigh waves on land.
 
-Please also cite the technical references for the methods you use. The first cell of the notebook lists them.
+For waveform synthesis, damping, sensors and dispersion imaging, see [Methods and references](METHODS.md#waveforms-and-array-processing). Cite the sources relevant to your analysis.
