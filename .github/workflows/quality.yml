@@ -1,0 +1,21 @@
+name: Code quality
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ruff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ruff==0.17.8
+      - name: Check syntax, invalid comparisons and undefined names
+        run: ruff check --target-version py39 --select E9,F63,F7,F82 --output-format github src tests verification
