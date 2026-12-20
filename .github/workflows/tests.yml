@@ -49,7 +49,8 @@ jobs:
       - if: env.MEASURE == 'true'
         name: Measure the suite and installed notebook
         run: |
-          python -m coverage run --source=sripple -m pytest tests -q -ra
+          # Discovery tests also import temporary packages named sripple.
+          python -m coverage run --source=src/sripple -m pytest tests -q -ra
           python -m coverage json -o suite.json
           python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/dist" .
           python -m venv "$RUNNER_TEMP/kernel"
