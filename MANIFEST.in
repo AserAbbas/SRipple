@@ -1,8 +1,11 @@
 include LICENSE.txt README.md CITATION.cff CITATION.bib METHODS.md DAMPING_MODELS.md RADIAL_SOURCE.md WAVEFORM_EXPORT.md
-include examples/synthetic_simulation.ipynb
-include docs/*.md docs/Preview.html
-include docs/brand/*.svg
+include examples/synthetic_simulation.ipynb examples/wavefield_decomposition.ipynb
+include DEPTH.md CHANGELOG.md verification/DEPTH_CHECKS.md verification/compare_depth_fd.py verification/python_reference/wavefield_decomposition.npz
+include docs/*.md docs/Preview.html docs/Decomposition-preview.html
+include docs/brand/*.svg docs/brand/*.png
 include verification/damping_models.png verification/damping_models.csv verification/compare_material_laws.py verification/check_notebooks.py verification/python_reference/synthetic_simulation.npz
 recursive-include verification/waveform_examples *
 recursive-include tests *.py
 global-exclude __pycache__ *.py[cod]
+
+include verification/marine_validate.py verification/thin_layer_reference.py verification/publication_checks.py

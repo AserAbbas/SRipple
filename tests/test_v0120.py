@@ -99,7 +99,13 @@ def test_actual_dof_and_bounds_for_unsorted_repeated_rows():
                                     damping_model="kjartansson", reference_frequency_hz=20.)
     f = [20., 10., 15., 20.]
     a = pm.compute_modes_auto(p, f)
-    r = pm.compute_modes(p, f, mesh=pm.MeshOptions(**a.diagnostics["accuracy"]["final_mesh"]))
+    # The automatic mesh is confirmed with dense QZ even when a fixed mesh
+    # qualifies for reduction at the same frequencies. Keep the exact check.
+    mesh = pm.MeshOptions(**a.diagnostics["accuracy"]["final_mesh"])
+    r = pm.compute_modes(p, f, mesh=mesh, damped_solver="dense")
+    assert (a.diagnostics["solver_used"] == "dense").all()
+    trial = pm.compute_modes(p, f, mesh=mesh)
+    np.testing.assert_allclose(trial.complex_wavenumber, r.complex_wavenumber, rtol=1e-7)
     sizes = r.diagnostics["n_dof_by_frequency"]
     assert len(set(sizes)) > 1 and a.n_dof == max(sizes)
     np.testing.assert_array_equal(a.diagnostics["n_dof_by_frequency"], sizes)

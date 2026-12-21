@@ -136,7 +136,12 @@ def test_tight_long_offset_transverse_integral_and_explicit_damping_defaults():
     b=pm.synthetic_sensor_records(p,[50.],r,components='ut',source_direction='transverse',rtol=5e-6,damping=.02)
     assert info[0]['n_k']<2000000 and info[0]['step_converged']
     np.testing.assert_allclose(a['ut'],b['ut'],rtol=5e-5)
-    with pytest.raises(ValueError,match='Positive'):pm.synthetic_sensor_records(p,[50.],r,components='ut',source_direction='transverse',damping=0.)
+    elastic, checks = pm.synthetic_sensor_records(
+        p, [50.], r, components="ut", source_direction="transverse",
+        damping=0., return_info=True,
+    )
+    assert checks[0]["step_converged"] and checks[0]["range_converged"]
+    assert np.isfinite(elastic["ut"]).all()
 
 def test_resolved_exclusions_are_exported_and_unresolved_paths_remain_blocked(tmp_path,monkeypatch):
     import json

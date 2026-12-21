@@ -30,7 +30,7 @@ def test_rank_exchanges_and_archive(raw, tmp_path):
     assert ids[0,5] == ids[3,4] != ids[3,5] == ids[0,4]
     np.testing.assert_array_equal(ids[2], ids[-1])
     assert (ids[~np.isfinite(r.velocity)] == -1).all()
-    for j, f, v, a, m in sr.branch_curves(r):
+    for _j, f, _v, _a, _m in sr.branch_curves(r):
         assert (np.diff(f)>0).all()
     sorted_r = r.sorted_by_velocity()
     assert sorted_r.diagnostics['branch_tracking']['branch_id'][2,3] == ids[2,4]

@@ -1,17 +1,72 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Seabed profile definitions (SI units throughout: m, m/s, kg/m^3)."""
+
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
 import numpy as np
 
-__all__ = ["DAMPING_MODELS", "Layer", "HalfSpace", "Water", "SeabedProfile", "complex_moduli", "complex_speeds",
-           "dp_from_bulk_shear"]
+__all__ = [
+    "DAMPING_MODELS",
+    "Layer",
+    "HalfSpace",
+    "Water",
+    "SeabedProfile",
+    "complex_moduli",
+    "complex_speeds",
+    "dp_from_bulk_shear",
+]
 
 
 DAMPING_MODELS = ("hysteretic", "kjartansson", "kelvin_voigt")
+
+
+def _real_scalar(value, name):
+    """Reject lossy casts before promoting physical inputs to double precision."""
+    # NumPy can retain int32 or float32 in rho * speed**2. Overflow can
+    # produce plausible positive moduli and survive numerical refinement.
+    if isinstance(value, (bool, np.bool_)) or not isinstance(
+        value, (int, float, np.integer, np.floating)
+    ):
+        raise ValueError(f"{name} must be a finite real scalar, without units.")
+    try:
+        value = float(value)
+    except OverflowError as error:
+        raise ValueError(f"{name} is outside the supported numerical range.") from error
+    if not np.isfinite(value):
+        raise ValueError(f"{name} must be finite.")
+    return value
+
+
+def _positive_scalar(value, name):
+    value = _real_scalar(value, name)
+    if value <= 0:
+        raise ValueError(f"{name} must be positive and finite.")
+    return value
+
+
+def _integer_count(value, name, minimum=1):
+    if not isinstance(value, (int, np.integer)) or isinstance(value, (bool, np.bool_)):
+        value = _real_scalar(value, name)
+    if int(value) != value or value < minimum:
+        raise ValueError(f"{name} must be an integer of at least {minimum}.")
+    return int(value)
+
+
+def _boolean(value, name):
+    if not isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be True or False.")
+    return bool(value)
+
+
+def _damping_ratio(value, name="damping"):
+    value = _real_scalar(value, name)
+    if not 0 <= value < 0.5:
+        raise ValueError(f"{name} must be a finite ratio in [0, 0.5).")
+    return value
 
 
 def _validate_model(model):
@@ -40,20 +95,23 @@ def _check_damping(obj, name: str) -> None:
     # A Kelvin-Voigt loss ratio at a high evaluation frequency can exceed
     # the input bound, which applies only to the reference-frequency ratio.
     resolved = isinstance(obj, (_ResolvedLayer, _ResolvedHalfSpace))
+    dp = _real_scalar(dp, f"{name}.dp")
+    ds = _real_scalar(ds, f"{name}.ds")
     for v, lab in ((dp, "dp"), (ds, "ds")):
-        if not (np.isfinite(float(v)) and 0 <= float(v) and (resolved or float(v) < .5)):
+        if v < 0 or (not resolved and v >= 0.5):
             raise ValueError(f"{name}: {lab}={v} must be finite and satisfy 0 <= {lab} < 0.5.")
-    dp, ds = float(dp), float(ds)
     object.__setattr__(obj, "dp", dp)
     object.__setattr__(obj, "ds", ds)
     if isinstance(obj, (_PhaseLayer, _PhaseHalfSpace)):
         # Phase speeds do not determine the storage moduli without Q and f.
         # at_frequency constructs ordinary materials and enforces both bulk tests.
         return
-    bulk = obj.vp ** 2 * dp - (4.0 / 3.0) * obj.vs ** 2 * ds
-    if bulk < -1e-12 * obj.vp ** 2 * max(dp, ds, 1e-300):
-        raise ValueError(f"{name}: dp={dp} and ds={ds} give negative bulk-modulus loss (not passive); "
-                         f"need dp >= (4/3)(vs/vp)^2 ds = {(4.0 / 3.0) * (obj.vs / obj.vp) ** 2 * ds:.6g}.")
+    bulk = obj.vp**2 * dp - (4.0 / 3.0) * obj.vs**2 * ds
+    if bulk < -1e-12 * obj.vp**2 * max(dp, ds, 1e-300):
+        raise ValueError(
+            f"{name}: dp={dp} and ds={ds} give negative bulk-modulus loss (not passive); "
+            f"need dp >= (4/3)(vs/vp)^2 ds = {(4.0 / 3.0) * (obj.vs / obj.vp) ** 2 * ds:.6g}."
+        )
 
 
 def complex_moduli(m, damping: float = 0.0):
@@ -66,8 +124,7 @@ def complex_moduli(m, damping: float = 0.0):
     """
     if isinstance(m, (_PhaseLayer, _PhaseHalfSpace, _KelvinLayer, _KelvinHalfSpace)):
         raise ValueError("Call profile.at_frequency(f) before computing material moduli.")
-    if isinstance(damping, (bool, np.bool_)) or not np.isfinite(damping) or not 0 <= damping < .5:
-        raise ValueError("damping must be a finite ratio in [0, 0.5).")
+    damping = _damping_ratio(damping)
     dp, ds = (damping, damping) if m.ds is None else (m.dp, m.ds)
     P, S = m.density * m.vp**2, m.density * m.vs**2
     if dp == 0 and ds == 0:
@@ -89,27 +146,32 @@ def dp_from_bulk_shear(vp: float, vs: float, dk: float, ds: float) -> float:
     """P-wave damping ratio of the hysteretic law from bulk (dk) and shear
     (ds) damping ratios: dp = (K dk + (4/3) mu ds) / M, with K = M - 4 mu / 3.
     Non-negative dk and ds give a passive material by construction."""
-    vals = (vp, vs, dk, ds)
-    if not all(np.isfinite(float(v)) for v in vals):
-        raise ValueError("vp, vs, dk and ds must be finite")
-    if vp <= 0 or vs <= 0:
-        raise ValueError("vp and vs must be positive")
+    vp = _positive_scalar(vp, "vp")
+    vs = _positive_scalar(vs, "vs")
+    dk = _real_scalar(dk, "dk")
+    ds = _real_scalar(ds, "ds")
     if dk < 0 or ds < 0:
         raise ValueError("dk and ds must be >= 0")
-    M = vp * vp; mu = vs * vs; K = M - 4.0 * mu / 3.0
+    M = vp * vp
+    mu = vs * vs
+    K = M - 4.0 * mu / 3.0
     if K <= 0:
         raise ValueError("vp must exceed vs * sqrt(4/3)")
     return (K * dk + (4.0 / 3.0) * mu * ds) / M
 
 
-def _check_elastic(vs: float, vp: float, density: float, name: str) -> None:
-    if not all(np.isfinite(float(v)) for v in (vs, vp, density)):
-        raise ValueError(f"{name}: vs, vp and density must be finite.")
-    if vs <= 0 or vp <= 0 or density <= 0:
-        raise ValueError(f"{name}: vs, vp and density must be positive.")
+def _normalize_positive(obj, fields):
+    for field in fields:
+        value = _positive_scalar(getattr(obj, field), f"{type(obj).__name__}.{field}")
+        object.__setattr__(obj, field, value)
+
+
+def _check_elastic(obj, name):
+    _normalize_positive(obj, ("vs", "vp", "density"))
+    vs, vp = obj.vs, obj.vp
     # Poisson's ratio > -1 requires vp > vs * sqrt(4/3); physical sediments have vp >> vs.
     if vp <= vs * np.sqrt(4.0 / 3.0):
-        raise ValueError(f"{name}: vp={vp} must exceed vs*sqrt(4/3)={vs*np.sqrt(4/3):.1f}.")
+        raise ValueError(f"{name}: vp={vp} must exceed vs*sqrt(4/3)={vs * np.sqrt(4 / 3):.1f}.")
 
 
 @dataclass(frozen=True)
@@ -146,9 +208,8 @@ class Layer:
     ds: Optional[float] = None
 
     def __post_init__(self) -> None:
-        if not (np.isfinite(float(self.thickness)) and self.thickness > 0):
-            raise ValueError("Layer thickness must be positive and finite.")
-        _check_elastic(self.vs, self.vp, self.density, "Layer")
+        _normalize_positive(self, ("thickness",))
+        _check_elastic(self, "Layer")
         _check_damping(self, "Layer")
 
 
@@ -175,7 +236,7 @@ class HalfSpace:
     ds: Optional[float] = None
 
     def __post_init__(self) -> None:
-        _check_elastic(self.vs, self.vp, self.density, "HalfSpace")
+        _check_elastic(self, "HalfSpace")
         _check_damping(self, "HalfSpace")
 
 
@@ -235,9 +296,7 @@ class Water:
     density: float = 1000.0
 
     def __post_init__(self) -> None:
-        vals = (self.depth, self.sound_speed, self.density)
-        if not all(np.isfinite(float(v)) for v in vals) or min(vals) <= 0:
-            raise ValueError("Water depth, sound speed and density must be positive and finite.")
+        _normalize_positive(self, ("depth", "sound_speed", "density"))
 
 
 @dataclass(frozen=True)
@@ -265,8 +324,8 @@ class SeabedProfile:
 
     Notes
     -----
-    The model is laterally uniform. Anisotropy, poroelasticity and arbitrary
-    buried sources/receivers are outside the notebook calculations.
+    The model is laterally uniform. Anisotropy and poroelasticity are outside this model.
+    For waveform synthesis use source_depth_m and receiver_depth_m for buried points.
     """
 
     layers: tuple[Layer, ...]
@@ -279,6 +338,7 @@ class SeabedProfile:
         object.__setattr__(self, "layers", tuple(self.layers))
         model = self.damping_model
         layer_cls, half_cls = _material_types(model)
+
         def convert(material, cls):
             if type(material) is cls:
                 return material
@@ -287,13 +347,14 @@ class SeabedProfile:
             if isinstance(material, (Layer, HalfSpace)):
                 return cls(**vars(material))
             return material
+
         object.__setattr__(self, "layers", tuple(convert(m, layer_cls) for m in self.layers))
         object.__setattr__(self, "halfspace", convert(self.halfspace, half_cls))
         ref = self.reference_frequency_hz
         if ref is not None:
-            if isinstance(ref, (bool, np.bool_)) or not np.isfinite(float(ref)) or float(ref) <= 0:
-                raise ValueError("reference_frequency_hz must be positive and finite")
-            object.__setattr__(self, "reference_frequency_hz", float(ref))
+            object.__setattr__(
+                self, "reference_frequency_hz", _positive_scalar(ref, "reference_frequency_hz")
+            )
         if model == "hysteretic":
             object.__setattr__(self, "reference_frequency_hz", None)
         elif ref is None:
@@ -341,12 +402,23 @@ class SeabedProfile:
         """
         if not self.frequency_dependent:
             return self
-        if (isinstance(frequency_hz, (bool, np.bool_)) or not isinstance(frequency_hz, (int, float, np.integer, np.floating))
-                or not np.isfinite(frequency_hz) or frequency_hz <= 0):
-            raise ValueError("frequency_hz must be positive and finite")
-        if isinstance(damping, (bool, np.bool_)) or not np.isfinite(damping) or not 0 <= damping < .5:
-            raise ValueError("Scalar damping must satisfy 0 <= damping < .5")
+        frequency_hz = _positive_scalar(frequency_hz, "frequency_hz")
+        damping = _damping_ratio(damping)
+        if self.damping_model == "kelvin_voigt":
+            # Loss/storage = 2*D_ref*f/f_ref. A ratio of unity is an
+            # interpretation threshold, not a limit on the constitutive law.
+            ratio = float(frequency_hz) / self.reference_frequency_hz
+            if self.max_damping(damping) * ratio >= 0.5:
+                warnings.warn(
+                    "Kelvin-Voigt extrapolation reaches a damping ratio of 0.5 or higher "
+                    "in at least one material. The loss modulus equals or exceeds the "
+                    "storage modulus. Check reference_frequency_hz, dp, ds and the "
+                    "frequency band. The calculation uses the full viscosity without clipping.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
         log_ratio = np.log(float(frequency_hz)) - np.log(self.reference_frequency_hz)
+
         def material(m):
             dp, ds = (damping, damping) if m.ds is None else (m.dp, m.ds)
             if self.damping_model == "kelvin_voigt":
@@ -356,27 +428,49 @@ class SeabedProfile:
                 ratio = float(frequency_hz) / self.reference_frequency_hz
                 if not np.isfinite(ratio) or ratio <= 0:
                     raise ValueError("Frequency ratio is outside floating-point range.")
-                values = {"vs": m.vs, "vp": m.vp, "density": m.density, "dp": dp*ratio, "ds": ds*ratio}
+                values = {
+                    "vs": m.vs,
+                    "vp": m.vp,
+                    "density": m.density,
+                    "dp": dp * ratio,
+                    "ds": ds * ratio,
+                }
                 if isinstance(m, Layer):
                     return _ResolvedLayer(thickness=m.thickness, **values)
                 return _ResolvedHalfSpace(**values)
+
             def storage_speed(speed, loss):
                 # Kjartansson (1979), Eqs. 18, 21-26 (METHODS.md), Q^-1 = 2*loss.
                 # Convert reference phase speed to sqrt(Re(M*)/rho) at f.
                 # complex_moduli then supplies the loss for exp(-i*w*t).
                 gamma = np.arctan(2 * loss) / np.pi
-                with np.errstate(over='ignore', under='ignore', invalid='ignore'):
-                    return float(speed * np.cos(np.pi*gamma/2) * np.sqrt(np.cos(np.pi*gamma))
-                                 * np.exp(gamma*log_ratio))
-            values = {"vs": storage_speed(m.vs, ds), "vp": storage_speed(m.vp, dp),
-                          "density": m.density, "dp": float(dp), "ds": float(ds)}
+                with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+                    return float(
+                        speed
+                        * np.cos(np.pi * gamma / 2)
+                        * np.sqrt(np.cos(np.pi * gamma))
+                        * np.exp(gamma * log_ratio)
+                    )
+
+            values = {
+                "vs": storage_speed(m.vs, ds),
+                "vp": storage_speed(m.vp, dp),
+                "density": m.density,
+                "dp": float(dp),
+                "ds": float(ds),
+            }
             if isinstance(m, Layer):
                 return Layer(thickness=m.thickness, **values)
             return HalfSpace(**values)
+
         try:
-            return SeabedProfile(tuple(material(m) for m in self.layers), material(self.halfspace), self.water)
+            return SeabedProfile(
+                tuple(material(m) for m in self.layers), material(self.halfspace), self.water
+            )
         except ValueError as error:
-            raise ValueError(f"Causal material law is invalid at {frequency_hz:g} Hz: {error}") from error
+            raise ValueError(
+                f"Causal material law is invalid at {frequency_hz:g} Hz: {error}"
+            ) from error
 
     def convert_damping_model(self, model, reference_frequency_hz, *, damping=None):
         """Return a new profile with matching complex P and S moduli at one frequency.
@@ -388,30 +482,28 @@ class SeabedProfile:
         Matching at one frequency does not imply matching across a band.
         """
         _validate_model(model)
-        def scalar(x):
-            return isinstance(x, (int, float, np.integer, np.floating)) and not isinstance(x, (bool, np.bool_)) and np.isfinite(x)
-        if not scalar(reference_frequency_hz) or reference_frequency_hz <= 0:
-            raise ValueError("reference_frequency_hz must be positive and finite")
+        reference_frequency_hz = _positive_scalar(reference_frequency_hz, "reference_frequency_hz")
         if damping is None:
             if any(m.ds is None for m in (*self.layers, self.halfspace)):
                 raise ValueError("Specify damping explicitly for materials using scalar fallback")
-            damping = 0.
-        if not scalar(damping) or not 0 <= damping < .5:
-            raise ValueError("damping must be a real scalar in [0, 0.5)")
+            damping = 0.0
+        damping = _damping_ratio(damping)
         base = self.at_frequency(reference_frequency_hz, float(damping))
         layer_cls, half_cls = _material_types(model)
+
         def convert(m):
             def parameter(modulus):
                 storage = float(np.real(modulus))
                 if not np.isfinite(storage) or storage <= 0:
                     raise ValueError("Conversion requires positive finite storage moduli")
                 loss = -float(np.imag(modulus)) / (2 * storage)
-                if not 0 <= loss < .5:
+                if not 0 <= loss < 0.5:
                     raise ValueError("Equivalent modulus damping is outside [0, 0.5)")
                 speed = np.sqrt(storage / m.density)
                 if model == "kjartansson":
-                    speed = 1. / np.real(np.sqrt(m.density / complex(modulus)))
+                    speed = 1.0 / np.real(np.sqrt(m.density / complex(modulus)))
                 return float(speed), loss
+
             P, S = complex_moduli(m, float(damping))
             vp, dp = parameter(P)
             vs, ds = parameter(S)
@@ -419,8 +511,14 @@ class SeabedProfile:
             if isinstance(m, Layer):
                 return layer_cls(thickness=m.thickness, **values)
             return half_cls(**values)
-        result = SeabedProfile(tuple(map(convert, base.layers)), convert(base.halfspace),
-                               base.water, model, reference_frequency_hz if model != "hysteretic" else None)
+
+        result = SeabedProfile(
+            tuple(map(convert, base.layers)),
+            convert(base.halfspace),
+            base.water,
+            model,
+            reference_frequency_hz if model != "hysteretic" else None,
+        )
         result.at_frequency(reference_frequency_hz)
         return result
 
@@ -437,7 +535,9 @@ class SeabedProfile:
         water_density: float = 1000.0,
         dp: Optional[Sequence[float]] = None,
         ds: Optional[Sequence[float]] = None,
-        *, damping_model: str = "hysteretic", reference_frequency_hz: Optional[float] = None,
+        *,
+        damping_model: str = "hysteretic",
+        reference_frequency_hz: Optional[float] = None,
     ) -> "SeabedProfile":
         """Build a layered profile from top-to-bottom arrays.
         
@@ -480,13 +580,19 @@ class SeabedProfile:
         for arr, lab in ((dp, "dp"), (ds, "ds")):
             if arr is not None and len(arr) != n + 1:
                 raise ValueError(f"{lab} needs len(thickness) + 1 entries.")
-        dp_ = [None] * (n + 1) if dp is None else [float(v) for v in dp]
-        ds_ = [None] * (n + 1) if ds is None else [float(v) for v in ds]
+        dp_ = [None] * (n + 1) if dp is None else [_real_scalar(v, "dp") for v in dp]
+        ds_ = [None] * (n + 1) if ds is None else [_real_scalar(v, "ds") for v in ds]
         layer_cls, half_cls = _material_types(damping_model)
-        layers = tuple(layer_cls(float(h), float(s), float(p), float(r), a, b)
-                       for h, s, p, r, a, b in zip(thickness, vs[:-1], vp[:-1], density[:-1], dp_[:-1], ds_[:-1]))
-        hs = half_cls(float(vs[-1]), float(vp[-1]), float(density[-1]), dp_[-1], ds_[-1])
-        water = None if water_depth is None else Water(float(water_depth), water_sound_speed, water_density)
+        layers = tuple(
+            layer_cls(h, s, p, r, a, b)
+            for h, s, p, r, a, b in zip(
+                thickness, vs[:-1], vp[:-1], density[:-1], dp_[:-1], ds_[:-1]
+            )
+        )
+        hs = half_cls(vs[-1], vp[-1], density[-1], dp_[-1], ds_[-1])
+        water = (
+            None if water_depth is None else Water(water_depth, water_sound_speed, water_density)
+        )
         return cls(layers, hs, water, damping_model, reference_frequency_hz)
 
     @property
@@ -524,7 +630,10 @@ class SeabedProfile:
         """Step-plot arrays (depth below seabed, Vs) for plotting."""
         z, v, top = [], [], 0.0
         for l in self.layers:
-            z += [top, top + l.thickness]; v += [l.vs, l.vs]; top += l.thickness
+            z += [top, top + l.thickness]
+            v += [l.vs, l.vs]
+            top += l.thickness
         zb = max_depth if max_depth is not None else max(1.5 * top, 1.0)
-        z += [top, zb]; v += [self.halfspace.vs, self.halfspace.vs]
+        z += [top, zb]
+        v += [self.halfspace.vs, self.halfspace.vs]
         return np.array(z), np.array(v)

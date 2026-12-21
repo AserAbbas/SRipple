@@ -34,7 +34,7 @@ def _matched(r, ref, i):
 
 
 def test_version_and_defaults():
-    assert __version__ == "0.5.2"
+    assert __version__ == "0.6.0"
     m = MeshOptions()
     assert (m.pml_first_length, m.pml_growth, m.n_pml) == (0.5, 1.5, 35)
     old = MeshOptions(pml_first_length=1.0, pml_growth=2.0, n_pml=20)

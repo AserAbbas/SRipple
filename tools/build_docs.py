@@ -14,17 +14,15 @@ def stage(source):
     for folder in ["docs/brand", "examples", "verification/waveform_examples"]:
         (source / folder).mkdir(parents=True, exist_ok=True)
     for name in [
-        "DAMPING_MODELS.md", "RADIAL_SOURCE.md", "METHODS.md", "WAVEFORM_EXPORT.md",
+        "CHANGELOG.md", "DEPTH.md", "docs/DECOMPOSITION.md", "verification/DEPTH_CHECKS.md",
+        "examples/wavefield_decomposition.ipynb", "DAMPING_MODELS.md", "RADIAL_SOURCE.md", "METHODS.md", "WAVEFORM_EXPORT.md",
         "LICENSE.txt", "CITATION.cff", "CITATION.bib", "examples/synthetic_simulation.ipynb",
-        "verification/WAVEFORMS.md", "verification/SRipple-waveforms.pdf",
-        "verification/land-nd.png", "verification/land-id.png",
-        "verification/seabed-soft.png", "verification/seabed-stiff.png",
-        "verification/seabed-id.png",
         "verification/compare_material_laws.py", "verification/damping_models.csv",
-        "verification/damping_models.png", "docs/Preview.html", "docs/LOVE_AND_TRANSVERSE.md",
+        "verification/damping_models.png", "docs/Preview.html", "docs/Decomposition-preview.html", "docs/LOVE_AND_TRANSVERSE.md",
         "docs/NOTEBOOK_FUNCTIONS.md", "docs/SIMULATION_NOTES.md",
         "verification/waveform_examples/group_00_vertical_displacement.csv",
         "docs/brand/sripple-icon.svg", "docs/brand/sripple.svg",
+        "docs/brand/dong-thickness.png", "docs/brand/scholte-check.png", "docs/brand/seabed-components.png", "docs/brand/depth.png", "docs/brand/wavefield.png",
     ]:
         shutil.copyfile(ROOT / name, source / name)
 
@@ -32,16 +30,14 @@ def stage(source):
     intro = intro.replace("# SRipple\n", "# ![SRipple](docs/brand/sripple.svg){ width=320 }\n", 1)
     intro = intro.replace(
         "## Install and run the notebook",
-        "[Preview the simulation](docs/Preview.html) · "
+        "[Simulation preview](docs/Preview.html) · [Decomposition preview](docs/Decomposition-preview.html) · "
         "[Set up a model](docs/index.md) · [Methods and references](METHODS.md)\n\n"
         "## Install and run the notebook",
     )
-    # Hosted readers can download the exact notebook staged alongside this page.
-    intro = intro.replace(
-        "Select the kernel for the environment",
-        '<a href="examples/synthetic_simulation.ipynb" download>Download the example notebook</a> '
-        "if you prefer to open it manually. Select the kernel for the environment",
-    )
+    intro = intro.replace("`DEPTH.md`", "[DEPTH.md](DEPTH.md)").replace(
+        "`docs/DECOMPOSITION.md`", "[decomposition guide](docs/DECOMPOSITION.md)"
+    ).replace("`METHODS.md`", "[METHODS.md](METHODS.md)")
+    intro += "\n\n[Simulation notebook](examples/synthetic_simulation.ipynb) · [Decomposition notebook](examples/wavefield_decomposition.ipynb)\n"
     (source / "index.md").write_text(intro, encoding="utf-8")
 
     guide = (ROOT / "docs/README.md").read_text(encoding="utf-8")
@@ -49,14 +45,12 @@ def stage(source):
     guide = guide.replace("../README.md#run-the-example",
                           "../index.md#install-and-run-the-notebook")
     (source / "docs/index.md").write_text(guide, encoding="utf-8")
-    preview = source / "docs/Preview.html"
-    html = preview.read_text(encoding="utf-8")
-    html = html.replace("../README.md#run-the-example", "../index.html#install-and-run-the-notebook")
-    html = html.replace("../docs/README.md", "index.html")
-    for name in ("METHODS", "DAMPING_MODELS", "docs/NOTEBOOK_FUNCTIONS",
-                 "RADIAL_SOURCE", "WAVEFORM_EXPORT"):
-        html = html.replace(f"../{name}.md", f"../{name}.html")
-    preview.write_text(html, encoding="utf-8")
+    for filename in ("Preview.html", "Decomposition-preview.html"):
+        preview = source / "docs" / filename
+        html = preview.read_text(encoding="utf-8")
+        html = html.replace("../README.md#run-the-example", "../index.html#install-and-run-the-notebook")
+        html = html.replace("../METHODS.md", "../METHODS.html")
+        preview.write_text(html, encoding="utf-8")
 
     export = source / "WAVEFORM_EXPORT.md"
     export.write_text(export.read_text(encoding="utf-8").replace(

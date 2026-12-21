@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sripple"
-version = "0.5.2"
+version = "0.6.0"
 description = "Seismic wave modelling in layered elastic and viscoelastic media, including Scholte, Rayleigh and Love waves"
 readme = "docs/PYPI.md"
 keywords = ["seismology", "surface waves", "MASW", "Rayleigh", "Scholte", "Love", "attenuation", "dispersion"]
@@ -12,6 +12,11 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Physics",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
 ]
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE.txt"]
@@ -26,11 +31,11 @@ dependencies = [
 sripple = "sripple.cli:main"
 
 [project.urls]
-Repository = "https://github.com/AserAbbas/sripple"
+Repository = "https://github.com/AserAbbas/SRipple"
 DOI = "https://doi.org/10.5281/zenodo.25410572"
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest", "disba", "ipython"]
 # Retain the extra names so existing install commands keep working.
 waveforms = []
 notebook = []
@@ -40,13 +45,14 @@ plot = []
 where = ["src"]
 
 [tool.setuptools.data-files]
-"share/sripple" = ["README.md", "LICENSE.txt", "CITATION.bib", "CITATION.cff", "WAVEFORM_EXPORT.md", "METHODS.md", "RADIAL_SOURCE.md", "DAMPING_MODELS.md"]
-"share/sripple/examples" = ["examples/synthetic_simulation.ipynb"]
-"share/sripple/docs/brand" = ["docs/brand/*.svg"]
-"share/sripple/docs" = ["docs/*.md", "docs/Preview.html"]
+"share/sripple" = ["README.md", "CHANGELOG.md", "DEPTH.md", "LICENSE.txt", "CITATION.bib", "CITATION.cff", "WAVEFORM_EXPORT.md", "METHODS.md", "RADIAL_SOURCE.md", "DAMPING_MODELS.md"]
+"share/sripple/examples" = ["examples/synthetic_simulation.ipynb", "examples/wavefield_decomposition.ipynb"]
+"share/sripple/docs/brand" = ["docs/brand/*.svg", "docs/brand/*.png"]
+"share/sripple/docs" = ["docs/*.md", "docs/Preview.html", "docs/Decomposition-preview.html"]
 "share/sripple/verification/waveform_examples" = ["verification/waveform_examples/*"]
-"share/sripple/verification" = ["verification/compare_material_laws.py", "verification/damping_models.png", "verification/damping_models.csv", "verification/check_notebooks.py"]
-"share/sripple/verification/python_reference" = ["verification/python_reference/synthetic_simulation.npz"]
+"share/sripple/tests" = ["tests/_state_space_reference.py"]
+"share/sripple/verification" = ["verification/thin_layer_reference.py", "verification/compare_depth_fd.py", "verification/marine_validate.py", "verification/publication_checks.py", "verification/DEPTH_CHECKS.md", "verification/compare_material_laws.py", "verification/damping_models.png", "verification/damping_models.csv", "verification/check_notebooks.py"]
+"share/sripple/verification/python_reference" = ["verification/python_reference/*.npz"]
 
 [tool.pytest.ini_options]
 markers = ["slow: synthetic-wavefield tests (about 1 min)"]

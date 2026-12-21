@@ -14,6 +14,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ._waveform_checks import (
+    finite_scalar,
+    integer_limit,
+    positive_scalar,
+    real_coordinates,
+)
+
 SOURCE_KINDS = (
     "ricker",
     "sine_burst",
@@ -112,17 +119,10 @@ def _source_kind(kind, custom_periodic):
     return kind
 
 
-def _sample_count(record_duration, sample_interval, max_frequency, peak_force,
-                  center_time, taper_fraction, amplitude_floor):
+def _sample_count(
+    record_duration, sample_interval, max_frequency, center_time, taper_fraction, amplitude_floor
+):
     """Check the time grid and filtering limits before allocating arrays."""
-    for value, name in [
-        (record_duration, "record_duration"),
-        (sample_interval, "sample_interval"),
-        (max_frequency, "max_frequency"),
-        (peak_force, "peak_force"),
-    ]:
-        if not np.isfinite(value) or value <= 0:
-            raise ValueError(name + " must be positive and finite")
     n = int(round(record_duration / sample_interval))
     if (
         n < 8
@@ -149,7 +149,7 @@ def _sample_count(record_duration, sample_interval, max_frequency, peak_force,
 
 def _ormsby(f, ormsby_corners, center_time, n, sample_interval, parameters):
     """Build the pulse and retain its exact zero bins for the FFT."""
-    corners = np.asarray(ormsby_corners, float)
+    corners = real_coordinates(ormsby_corners, "ormsby_corners")
     if (
         corners.shape != (4,)
         or not np.isfinite(corners).all()
@@ -193,8 +193,9 @@ class _SamplingGrid:
     sample_interval: float
 
 
-def _sample_waveform(kind, grid, center_time, frequency, duration,
-                     chirp_start, chirp_end, ormsby_corners, custom):
+def _sample_waveform(
+    kind, grid, center_time, frequency, duration, chirp_start, chirp_end, ormsby_corners, custom
+):
     """Sample the requested pulse before peak normalization or band limiting."""
     t, f = grid.time, grid.frequency
     record_duration, sample_interval = grid.record_duration, grid.sample_interval
@@ -203,10 +204,12 @@ def _sample_waveform(kind, grid, center_time, frequency, duration,
     parameters = {"center_time_s": float(center_time)}
     amplitude = None
     if kind in ("ricker", "sine_burst", "sinusoid", "gaussian_derivative"):
-        if not np.isfinite(frequency) or frequency <= 0 or frequency >= f[-1]:
+        frequency = positive_scalar(frequency, "frequency")
+        if frequency >= f[-1]:
             raise ValueError("Source frequency must be positive and below Nyquist")
         parameters["frequency_hz"] = float(frequency)
     if kind in ("sine_burst", "chirp"):
+        duration = positive_scalar(duration, "duration")
         u, window = _burst_window(t, duration, center_time, record_duration)
         parameters["duration_s"] = float(duration)
     if kind == "ricker":
@@ -228,11 +231,9 @@ def _sample_waveform(kind, grid, center_time, frequency, duration,
     elif kind == "sine_burst":
         raw = window * np.sin(2 * np.pi * frequency * tau)
     elif kind == "chirp":
-        if not (
-            np.isfinite(chirp_start)
-            and np.isfinite(chirp_end)
-            and 0 < chirp_start < chirp_end < f[-1]
-        ):
+        chirp_start = positive_scalar(chirp_start, "chirp_start")
+        chirp_end = positive_scalar(chirp_end, "chirp_end")
+        if not chirp_start < chirp_end < f[-1]:
             raise ValueError("Chirp frequencies must be positive, increasing and below Nyquist")
         phase = 2 * np.pi * (chirp_start * u + 0.5 * (chirp_end - chirp_start) * u * u / duration)
         raw = window * np.sin(phase)
@@ -250,7 +251,9 @@ def _sample_waveform(kind, grid, center_time, frequency, duration,
     return raw, amplitude, parameters
 
 
-def _force_spectrum(raw, t, f, kind, peak_force, sample_interval, frequency, record_duration, amplitude):
+def _force_spectrum(
+    raw, t, f, kind, peak_force, sample_interval, frequency, record_duration, amplitude
+):
     """Normalize the requested waveform and enforce analytical spectral zeros."""
     raw = np.asarray(raw)
     if raw.shape != t.shape or np.iscomplexobj(raw) or not np.isfinite(raw).all():
@@ -269,8 +272,9 @@ def _force_spectrum(raw, t, f, kind, peak_force, sample_interval, frequency, rec
     return requested, spectrum
 
 
-def _filter_spectrum(spectrum, f, n, sample_interval, max_frequency, peak_force,
-                     taper_fraction, amplitude_floor):
+def _filter_spectrum(
+    spectrum, f, n, sample_interval, max_frequency, peak_force, taper_fraction, amplitude_floor
+):
     """Apply the user band and return the force, active bins and diagnostics."""
     original = spectrum.copy()
     spectrum[0] = 0.0
@@ -415,21 +419,56 @@ def prepare_source(
     peak. Ormsby uses a four-corner trapezoidal amplitude spectrum.
     """
     kind = _source_kind(kind, custom_periodic)
-    n = _sample_count(record_duration, sample_interval, max_frequency, peak_force,
-                      center_time, taper_fraction, amplitude_floor)
+    record_duration = positive_scalar(record_duration, "record_duration")
+    sample_interval = positive_scalar(sample_interval, "sample_interval")
+    max_frequency = positive_scalar(max_frequency, "max_frequency")
+    peak_force = positive_scalar(peak_force, "peak_force")
+    center_time = finite_scalar(center_time, "center_time")
+    taper_fraction = finite_scalar(taper_fraction, "taper_fraction")
+    amplitude_floor = finite_scalar(amplitude_floor, "amplitude_floor")
+    n = _sample_count(
+        record_duration,
+        sample_interval,
+        max_frequency,
+        center_time,
+        taper_fraction,
+        amplitude_floor,
+    )
     t = np.arange(n) * sample_interval
     f = np.fft.rfftfreq(n, sample_interval)
     periodic = kind == "sinusoid" or (kind == "custom" and bool(custom_periodic))
     grid = _SamplingGrid(t, f, record_duration, sample_interval)
     raw, amplitude, parameters = _sample_waveform(
-        kind, grid, center_time, frequency, duration, chirp_start, chirp_end,
-        ormsby_corners, custom,
+        kind,
+        grid,
+        center_time,
+        frequency,
+        duration,
+        chirp_start,
+        chirp_end,
+        ormsby_corners,
+        custom,
     )
     requested, spectrum = _force_spectrum(
-        raw, t, f, kind, peak_force, sample_interval, frequency, record_duration, amplitude,
+        raw,
+        t,
+        f,
+        kind,
+        peak_force,
+        sample_interval,
+        frequency,
+        record_duration,
+        amplitude,
     )
     used, active, omitted_fraction, energy_fraction, gain = _filter_spectrum(
-        spectrum, f, n, sample_interval, max_frequency, peak_force, taper_fraction, amplitude_floor,
+        spectrum,
+        f,
+        n,
+        sample_interval,
+        max_frequency,
+        peak_force,
+        taper_fraction,
+        amplitude_floor,
     )
     energy = used * used
     cumulative = np.cumsum(energy) / energy.sum()
@@ -437,7 +476,7 @@ def prepare_source(
     end_index = min(n - 1, int(np.searchsorted(cumulative, 0.9995)))
     edge = max(1, int(np.ceil(0.02 * n)))
     bandwidth_warning = None
-    if omitted_fraction >= .01:
+    if omitted_fraction >= 0.01:
         bandwidth_warning = (
             f"Insufficient frequency range. Above {max_frequency:g} Hz the requested "
             f"source still reaches {omitted_fraction:.2%} of its peak spectral amplitude. "
@@ -484,7 +523,7 @@ def synthesize_source_records(transfer, frequencies, source, *, derivative_order
         displacement response for velocity/acceleration derivatives.
     frequencies : array_like, shape (nf,)
         Positive finite frequencies f in Hz. Omega=2*pi*f is angular frequency
-        in rad/s. Input order and repeated frequencies are preserved.
+        in rad/s. Supply exactly source.active_frequencies, in that order.
     source : SampledSource
         Source returned by prepare_source; includes its timing and postfilter
         force amplitude.
@@ -513,7 +552,7 @@ def synthesize_source_records(transfer, frequencies, source, *, derivative_order
     """
     if not isinstance(source, SampledSource):
         raise TypeError("source must be a SampledSource")
-    f = np.asarray(frequencies, float)
+    f = real_coordinates(frequencies, "frequencies")
     H = np.asarray(transfer, complex)
     if f.shape != source.active_frequencies.shape or not np.allclose(
         f, source.active_frequencies, rtol=1e-12, atol=1e-12
@@ -521,7 +560,8 @@ def synthesize_source_records(transfer, frequencies, source, *, derivative_order
         raise ValueError("Transfer frequencies must match the active source frequencies")
     if H.ndim != 2 or H.shape[0] != len(f) or not np.isfinite(H).all():
         raise ValueError("transfer must be a finite (frequency, receiver) array")
-    if isinstance(derivative_order, (bool, np.bool_)) or derivative_order not in (0, 1, 2):
+    derivative_order = integer_limit(derivative_order, "derivative_order", 0)
+    if derivative_order > 2:
         raise ValueError("derivative_order must be 0, 1 or 2")
     from ._waveform_checks import warn_time_law
 

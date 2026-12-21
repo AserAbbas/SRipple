@@ -1,5 +1,4 @@
 """Independent displacement, analytical and paper checks for decomposition."""
-from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -81,8 +80,8 @@ def test_strict_and_diagnostic_modes():
 
 
 def test_invalid_input():
-    with pytest.raises(ValueError, match="dry"):
-        sr.decompose_wavefield(replace(model(), water=sr.Water(5)), 20., 5.)
+    with pytest.raises(ValueError):
+        sr.Water(-5)
     for args in [{}, {'contour':'elastic'}, {'contour':'bad'}, {'damping':-1}, {'rtol':0}]:
         with pytest.raises(ValueError):
             sr.decompose_wavefield(model(), [20], [1] if args else [0], **args)

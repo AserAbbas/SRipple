@@ -126,5 +126,14 @@ def test_low_frequency_kelvin_vertical_grid():
     r = np.arange(20., 80.01, 2.)
     small, info = synthetic_sensor_records(p, [.5], r, max_samples=2_000_000, **args)
     large, _ = synthetic_sensor_records(p, [.5], r, max_samples=5_000_000, **args)
-    assert info[0]["n_k"] <= 2_000_000 and info[0]["tail_panels"] > 0
+    assert info[0]["n_k"] <= 2_000_000
+    assert info[0]["range_converged"] and info[0]["step_converged"]
+    assert "deformed" in info[0]["method"]
+    # Keep the original budget test on the real-axis grid as an
+    # independent comparison for the automatically selected contour.
+    split, real_info = synthetic_sensor_records(
+        p, [.5], r, max_samples=2_000_000, integration="split", **args
+    )
+    assert real_info[0]["n_k"] <= 2_000_000 and real_info[0]["tail_panels"] > 0
+    np.testing.assert_allclose(small["uz"], split["uz"], rtol=1e-4, atol=0.)
     np.testing.assert_allclose(small["uz"], large["uz"], rtol=1e-4, atol=0.)

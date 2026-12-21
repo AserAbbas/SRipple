@@ -4,7 +4,7 @@ SRipple calculates synthetic records from the response of the layered ground to 
 
 Cite the software version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.5.2) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
+> Abbas, Aser (2026). *SRipple* (Version 0.6.0) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 Choose references by result. If you generated seismograms and computed a dispersion image, use the rows for those two results. Cite the mode-selection method only if you also used it.
 
@@ -56,7 +56,7 @@ For a vertical point force, SRipple weights each wavenumber by a Bessel function
 
 The image is calculated from the receiver records. A peak shows the speed that best aligns the recorded waves at that frequency. Several waves can contribute to the peak, especially near the source.
 
-[Zywicki and Rix (2005)](https://doi.org/10.1061/%28ASCE%291090-0241%282005%29131%3A8%28970%29) describe plane and cylindrical beamforming. At frequency $f$ and trial speed $c$, set $x_j=2\pi f r_j/c$ for positive horizontal source distance $r_j$. With the $e^{-i\omega t}$ convention, SRipple uses the phase $\phi_j=x_j$ for plane steering and $\phi_j=\arg H_0^{(1)}(x_j)$ for cylindrical steering. Step 6 uses cylindrical steering by default. Direct calls to `fdbf_power` retain the plane default for compatibility.
+[Zywicki and Rix (2005)](https://doi.org/10.1061/%28ASCE%291090-0241%282005%29131%3A8%28970%29) describe plane and cylindrical beamforming. At frequency $f$ and trial speed $c$, set $x_j=2\pi f r_j/c$ for positive horizontal source distance $r_j$. With the $e^{-i\omega t}$ convention, SRipple uses the phase $\phi_j=x_j$ for plane steering and $\phi_j=\mathrm{arg}(H_0^{(1)}(x_j))$ for cylindrical steering. Step 6 uses cylindrical steering by default. Direct calls to `fdbf_power` retain the plane default for compatibility.
 
 $$
 P(f,c)=\left|\sum_j w_j A_j e^{-i\phi_j}\right|^2
@@ -121,6 +121,55 @@ This expression describes material attenuation. A point-source record also inclu
 
 - **Thin layers** — [Bhaumik & Cox (2026), *Extracting Damping Ratio and Shear Wave Velocity through Joint Inversion of Rayleigh Wave Attenuation and Phase Velocity Data*](https://arxiv.org/abs/2611.19591), preprint. Equations 1–3 and 5 describe the solid matrices and eigenproblem. Equation 6 relates complex wavenumber to phase velocity and attenuation. The solid discretization and treatment of the half-space also draw on the numerical approach in Mrinal Bhaumik’s [PM_Inv v1.0.0](https://github.com/mrinalbhaumik/Predominant-Mode-Inversion) (2026).
 - **Layered solutions** — [Haskell (1953), *The dispersion of surface waves on multilayered media*](https://doi.org/10.1785/BSSA0430010017), *Bulletin of the Seismological Society of America*, 43, 17–34. Sections 2 and 9 give the P–SV and SH wave solutions. SRipple uses those continuity conditions for the layer boundaries. See [Synthetic waveform generation](#synthetic-waveform-generation) for the impedance recursion. The wave bases, boundary matching and Love-wave root search appear in `continuum.py`, `exact.py` and `love.py`.
+
+### Optional reduction of the modal eigenproblem
+
+Both `compute_modes` and `compute_modes_auto` default to `damped_solver="auto"`. Two modes can approach one another closely even in a lightly damped soil. Conversely, a more strongly damped profile can have well-separated modes. SRipple checks each damped frequency directly. It reports the largest effective solid damping ratio as context. Damping still enters the physical equations. There is no fixed damping cutoff.
+
+1. **Check the elastic problem.** Use the existing reciprocal condition estimate for the scaled matrix, left and right residuals, and separation from nearby roots and search boundaries. A cached dense elastic solution can supply the starting modes.
+2. **Check interaction before solving the damped problem.** Project the change in the matrices onto the elastic modes. If the estimated interaction is comparable to the gap between two modes, skip the damped reduction and use dense QZ.
+3. **Check the candidate roots.** Require an unambiguous match to the predicted modes. Compare a first-order roundoff estimate with the distance to the nearest computed eigenvalue, including roots outside the selected set. If a check fails, repeat the frequency with dense QZ.
+
+These are numerical safeguards developed for SRipple. They cannot prove that a mesh has captured every physical mode. Use mesh refinement for a separate convergence check.
+
+```python
+import sripple as sr
+
+soil = sr.SeabedProfile.from_arrays([], [200.], [400.], [1800.])
+result = sr.compute_modes(soil, [10., 20.], damping=0.02)
+for key in ("solver_used", "reduced_fallback_reason", "coupling_ratio", "roundoff_gap_ratio"):
+    print(key, result.diagnostics[key])
+reference = sr.compute_modes(soil, [10., 20.], damping=0.02, damped_solver="dense")
+```
+
+The dense solver computes generalized eigenvalues directly with QZ. The reduced option factors the scaled coefficient of squared wavenumber and solves a linear system to obtain an ordinary eigenproblem of the same size. It transforms the left eigenvectors back before calculating the sensor coefficients. Explicit `"reduced"` retains the earlier reduction, conditioning, residual and assignment checks. The two additional screens below apply to automatic trials only. Explicit `"sparse"` retains the experimental local correction method.
+
+SRipple checks the reciprocal condition estimate (at least 10⁻⁹), both backward errors (at most 10⁻¹⁰), mode spacing, search limits and confidence in matching damped modes. If a check fails, it repeats the entire frequency with dense QZ. For example, `assignment` means that a mode could not be matched confidently. A blank `reduced_fallback_reason` means no reduced trial failed. Read `solver_used` to distinguish a successful reduction from direct dense selection. The solve counts describe the returned path.
+
+| Automatic diagnostic | Interpretation |
+|---|---|
+| `coupling_ratio` | Largest two-mode interaction divided by the elastic eigenvalue gap. At 1 or above, `modal_coupling` triggers dense fallback. A single selected mode has a score of zero. |
+| `roundoff_gap_ratio` | Largest estimated eigenvalue perturbation divided by the smaller of the local gap and eigenvalue magnitude. At 0.0001 or above, `spectral_separation` triggers dense fallback. |
+| Missing score | The check was skipped, an earlier guard intervened or the estimate was nonfinite. A nonfinite estimate fails its check. |
+
+The interaction estimate uses the off-diagonal entries of the first variation of the generalized eigenproblem in the elastic basis. For a pair, take twice the square root of the absolute product of the two cross terms and divide by the difference in squared wavenumbers in absolute value. A common change in both eigenvalues need not imply strong mixing. The roundoff screen uses the left and right eigenvectors with a componentwise perturbation scale of the matrix dimension times machine precision. Both scores are independent of eigenvector normalization. These thresholds are conservative numerical choices, not physical boundaries or rigorous error bounds. The formulas are documented in `src/sripple/_reduced.py`.
+
+With `compute_modes_auto`, only preliminary mesh trials use acceleration. Each accepted band ends with dense QZ on the combined refinement. The per-band `solve_history` under `diagnostics["accuracy"]["bands"]` records the individual decisions. Use `"dense"` for reference comparisons. Decomposition seeds and the separate mesh sensitivity check retain the dense path. The waveform integrals and Love-wave solver are unchanged.
+
+### Reading a mesh trial
+
+The notebook counts each frequency once per trial. A frequency can appear several times as the mesh changes. To identify the frequencies that needed a fallback, pair each trial with its own band. Repeated or unsorted input frequencies can have a different order in the final result.
+
+```python
+checked = sr.compute_modes_auto(soil, [20., 4., 20.], damping=0.02)
+for band in checked.diagnostics["accuracy"]["bands"]:
+    for trial in band["solve_history"]:
+        for hz, reason in zip(band["frequencies"], trial["reduced_fallback_reason"]):
+            if reason:
+                print(hz, "Hz", trial["n_dof"], "degrees of freedom", reason)
+```
+
+A successful dense confirmation has no fallback reason. An empty list of messages is normal when every preliminary solve passed its checks.
 
 ## Predominant-mode selection
 
@@ -197,11 +246,27 @@ The independent state-space calculation in `tests/_state_space_reference.py` int
 
 ## Wavefield decomposition
 
+The [decomposition notebook](docs/DECOMPOSITION.md) computes vertical motion for a vertical point force and receivers on the ground or seabed. The [depth solver](DEPTH.md) calculates complete records away from that interface.
+
+For a finite inviscid water column, SRipple imposes zero pressure at the free top and matches normal motion and traction at the bed. See [Dong et al. (2021), Eqs. 11–14](https://doi.org/10.3390/jmse9080840) for the coupled dispersion problem. The following contour implementation is specific to SRipple.
+
+Write the dry vertical compliance as $G_d=N/D$ and use the water load $K_w=P/C$ in the sign convention of the waveform solver. The water-loaded response follows by eliminating the fluid pressure,
+
+$$
+G_w=\frac{CN}{CD-PN},\qquad C=\cosh(qH),\qquad P=\rho_w\omega^2\frac{\sinh(qH)}{q}.
+$$
+
+Here $q^2=k^2-(\omega/c_w)^2$ and $H$ is the water depth. The limiting ratio is $H$ at zero vertical wavenumber. Both water factors are even in $q$. The finite column does not require a separate half-space branch cut. Common exponential scaling controls overflow. Keeping the product form avoids treating a zero of $C$ as a coupled pole.
+
+SRipple refines guided roots using the coupled continuum solver. It also searches near column resonances and near the solid branch points using a local square-root coordinate. A candidate must pass checks on the selected sheet and its residue before it contributes. The additional poles are summed explicitly. The solver never assigns the reconstruction residual to an acoustic term.
+
 A decomposition asks how much each term contributes to the complex displacement at a particular receiver. This is a different question from ranking modes by their source and sensor coefficients.
 
 [Tokimatsu & Tamura (1995), *Contribution of Rayleigh and body waves to displacement induced by a vertical point force on a layered elastic half-space*](https://doi.org/10.3130/aijs.60.95_3), *Journal of Structural and Construction Engineering*, 60(476), 95–101, Eq. 15, gives a **combined** elastic body-wave term. Use the elastic contour in `decomposition.py` for that comparison.
 
 For separate P- and SV-associated contributions, SRipple evaluates the jump across each specified cut. The choice of contour can move a contribution between a branch integral and an additional pole, as the contour argument in Wu et al. explains. Report the contour, include additional poles, and add complex displacements before taking magnitudes. The separate terms depend on the path. Their magnitudes cannot be interpreted as fractions of total energy.
+
+A layer with the same density and complex shear speed as the half-space can still have a different P-wave speed. In that case the SV displacement and traction columns agree on the two sides of the interface. SRipple keeps that SV solution and propagates the P potential and its vertical derivative through the matched layers. This avoids a singular reflection calculation on the opposite side of the SV cut. It is an implementation of the displacement and traction continuity used in the Haskell wave basis. Only a basal layer whose density and both complex speeds match the underlying half-space can be omitted.
 
 The inclined path, quadrature refinement, pole searches and acceptance thresholds are SRipple implementation choices. Check the wavefield diagnostics at every receiver. Successful reconstruction checks the summed displacement. It cannot independently validate each component or an attenuation estimate derived from a weak amplitude gradient.
 
@@ -214,3 +279,7 @@ SRipple uses the definitions of SciPy’s [hankel1e](https://docs.scipy.org/doc/
 SRipple uses a Python implementation of the thin-layer calculation. The MATLAB program PM_Inv is a separate work. Its [software citation](https://github.com/mrinalbhaumik/Predominant-Mode-Inversion/blob/main/CITATION.cff) identifies Mrinal Bhaumik as the author. Its [license](https://github.com/mrinalbhaumik/Predominant-Mode-Inversion/blob/main/LICENSE) supplies GNU GPL version 3. SRipple does not distribute the PM_Inv MATLAB files. The choice of GPL version 3 or later for SRipple does not change the license of PM_Inv or any separately installed dependencies.
 
 The references above identify the scientific methods and validation cases. Please credit the methods you use alongside the software version.
+
+### Guided modes and the selected path
+
+The choice of cuts determines which poles the contour encloses, as illustrated by [Wu et al. (2025), Figure 1](https://doi.org/10.1093/gji/ggae367). SRipple retains the physical guided modes for comparison across paths. For each guided wavenumber it compares the signs of both half-space vertical wavenumbers on the physical and deformed sheets. A sign change places the pole outside the deformed sheet. Its contribution is already included in the cut integral. The signed `additional_poles` term subtracts that physical residue once and adds only independently verified additional poles. The check uses the sheets and calculated residues. The separate full integral tests reconstruction. The path stays fixed for all receivers, even during retries.

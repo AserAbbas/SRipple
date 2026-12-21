@@ -1,5 +1,6 @@
 name: Tests
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -47,6 +48,8 @@ jobs:
       - name: Verify the console command and the Python module entry point
         run: |
           sripple --version
+          sripple notebook decomposition --copy-only
+          python -c "from pathlib import Path as P; assert P('wavefield_decomposition.ipynb').read_bytes()==P('examples/wavefield_decomposition.ipynb').read_bytes()"
           sripple notebook --copy-only
           python -m sripple notebook --copy-only
           python -c "from pathlib import Path as P; original = P('examples/synthetic_simulation.ipynb').read_bytes(); assert all(P('synthetic_simulation'+suffix+'.ipynb').read_bytes() == original for suffix in ['', '_2'])"
@@ -76,8 +79,8 @@ jobs:
           from verification.check_notebooks import combine_notebook_coverage
 
           temp = Path(os.environ["RUNNER_TEMP"])
-          sources = [temp / name / ".coverage.synthetic_simulation"
-                     for name in ("notebook-run",)]
+          sources = [temp / "notebook-run" / (".coverage." + name)
+                     for name in ("synthetic_simulation", "wavefield_decomposition")]
           combine_notebook_coverage(Path.cwd(), sources)
           PY
           python -m coverage json -o combined.json

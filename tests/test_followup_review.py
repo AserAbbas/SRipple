@@ -56,10 +56,9 @@ def test_coupled_pole_spacing_converges():
     assert info[0]["step_converged"]
 
 
-# U3: zero damping is rejected -------------------------------------------------
-@pytest.mark.parametrize("d", [0.0, -0.01])
-def test_nonpositive_damping_rejected(d):
-    with pytest.raises(ValueError, match="damping > 0"):
+@pytest.mark.parametrize("d", [-0.01, 0.5, np.inf, np.nan, True])
+def test_invalid_damping_rejected(d):
+    with pytest.raises(ValueError, match="damping"):
         synthetic_vertical_records(THIN, np.array([1.0]), np.array([5.0]), damping=d)
 
 

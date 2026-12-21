@@ -1,6 +1,8 @@
 # Saving synthetic waveforms
 
-Open the [sample CSV](verification/waveform_examples/group_00_vertical_displacement.csv) or compare [all four formats](verification/waveform_examples). The example uses a 31-receiver simulation from version 0.5.2 with Kjartansson damping and a reference frequency of 20 Hz. Each trace has 400 samples at a 5 ms interval. The original NPZ and settings are included for comparison.
+For depth runs, keep the geometry manifest with the exported records. See [depth and file conventions](DEPTH.md#scope-and-checks).
+
+Open the [sample CSV](verification/waveform_examples/group_00_vertical_displacement.csv) or compare [all four formats](verification/waveform_examples). This compatibility example was saved with SRipple 0.5.0. It uses a 31-receiver surface simulation with Kjartansson damping and a reference frequency of 20 Hz. Each trace has 400 samples at a 5 ms interval. The original NPZ and settings are included for comparison.
 
 ## From the simulation notebook
 
@@ -13,7 +15,7 @@ WAVEFORM_GROUPS = None
 
 For all four formats, set `WAVEFORM_FORMATS = ["csv", "dat", "miniseed", "su"]`. For a single SEG-2 file, set the first option to `["dat"]` and the second to `[0]`. Group indices start at zero. The default empty format list saves only the original SRipple outputs. Each save creates a new run folder. If the optional dry comparison ran, it exports the corresponding selected groups that exist in that simulation.
 
-SRipple writes and checks the native simulation first. Extra files appear in the **waveforms** folder. Each file holds all receivers in one group. Keep **waveforms.json** alongside the files. It gives the sensor quantity, SI unit, source location, sample interval, receiver order, coordinates, offsets, gauge length and MiniSEED IDs. The receiver order is the same as the executed simulation. Each trace contains the full physical time history, including the simulated source. Plot normalization has no effect on the export.
+SRipple writes and checks the native simulation first. Extra files appear in the **waveforms** folder. Each file holds all receivers in one group. Keep **waveforms.json** alongside the files. It gives the sensor quantity, SI unit, source location, sample interval, receiver order, coordinates, offsets, gauge length and MiniSEED IDs. The receiver order is the same as the executed simulation. Keep source and receiver depths with the records, even at zero depth. Modern results with missing depths cannot be exported. Earlier surface-only records remain readable. Each trace contains the full physical time history, including the simulated source. Plot normalization has no effect on the export.
 
 ## Reading the CSV
 

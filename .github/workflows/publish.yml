@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Build and test only, or upload the tagged 0.5.2 release to public PyPI
+        description: Build and test only, or upload the tagged 0.6.0 release to public PyPI
         type: choice
         required: true
         default: check
@@ -14,6 +14,18 @@ on:
 permissions: {}
 
 jobs:
+  tests:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tests.yml
+  quality:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/quality.yml
+  documentation:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docs.yml
   build:
     runs-on: ubuntu-latest
     permissions:
@@ -25,26 +37,53 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.12'
+      - name: Check the citation before publishing
+        if: inputs.mode == 'publish'
+        run: |
+          python -m pip install --disable-pip-version-check PyYAML
+          python - <<'PY'
+          import os
+          import tomllib
+          from datetime import date, datetime, timezone
+          from pathlib import Path
+          import yaml
+
+          citation = yaml.safe_load(Path("CITATION.cff").read_text(encoding="utf-8"))
+          version = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          if citation.get("version") != version or os.environ["GITHUB_REF"] != f"refs/tags/v{version}":
+              raise SystemExit("Match the citation and package versions, then publish from the matching tag.")
+          value = str(citation.get("date-released", ""))
+          try:
+              released = date.fromisoformat(value)
+          except ValueError:
+              raise SystemExit("Set date-released in CITATION.cff to the release date (YYYY-MM-DD) before tagging.")
+          if released.isoformat() != value or released > datetime.now(timezone.utc).date():
+              raise SystemExit("Use a release date in YYYY-MM-DD format that is not in the future.")
+          PY
       - name: Build and check both distributions
         run: |
           python -m pip install --disable-pip-version-check build twine
           python -m build
           python -m twine check --strict dist/*
-          test -f dist/sripple-0.5.2-py3-none-any.whl
-          test -f dist/sripple-0.5.2.tar.gz
-      - name: Run the installed notebook and verify the reference arrays
+          test -f dist/sripple-0.6.0-py3-none-any.whl
+          test -f dist/sripple-0.6.0.tar.gz
+      - name: Run both installed notebooks and verify the reference arrays
         env:
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
         run: |
           python -m venv "$RUNNER_TEMP/sripple"
           source "$RUNNER_TEMP/sripple/bin/activate"
-          python -m pip install "dist/sripple-0.5.2-py3-none-any.whl"
+          python -m pip install "dist/sripple-0.6.0-py3-none-any.whl"
           python -m pip check
           cd "$RUNNER_TEMP"
           mkdir sripple-example
           sripple notebook --copy-only --directory sripple-example
           cmp sripple-example/synthetic_simulation.ipynb "$VIRTUAL_ENV/share/sripple/examples/synthetic_simulation.ipynb"
+          sripple notebook decomposition --copy-only --directory sripple-example
+          cmp sripple-example/wavefield_decomposition.ipynb "$VIRTUAL_ENV/share/sripple/examples/wavefield_decomposition.ipynb"
+          python -c "import sripple; assert sripple.__version__ == '0.6.0'"
+          python "$VIRTUAL_ENV/share/sripple/verification/thin_layer_reference.py"
           python "$VIRTUAL_ENV/share/sripple/verification/check_notebooks.py" check-output
       - name: Record checksums
         run: sha256sum dist/*
@@ -52,18 +91,18 @@ jobs:
         with:
           name: sripple-distributions
           path: |
-            dist/sripple-0.5.2-py3-none-any.whl
-            dist/sripple-0.5.2.tar.gz
+            dist/sripple-0.6.0-py3-none-any.whl
+            dist/sripple-0.6.0.tar.gz
           if-no-files-found: error
           retention-days: 7
 
   publish:
-    if: github.repository == 'AserAbbas/SRipple' && github.ref == 'refs/tags/v0.5.2' && inputs.mode == 'publish'
-    needs: build
+    if: github.repository == 'AserAbbas/SRipple' && github.ref == 'refs/tags/v0.6.0' && inputs.mode == 'publish'
+    needs: [build, tests, quality, documentation]
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/sripple/0.5.2/
+      url: https://pypi.org/project/sripple/0.6.0/
     permissions:
       id-token: write
     steps:
@@ -72,3 +111,4 @@ jobs:
           name: sripple-distributions
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Modal result storage, diagnostics and receiver observables."""
+
 from __future__ import annotations
 
 import copy
@@ -9,7 +10,7 @@ from typing import Optional
 
 import numpy as np
 
-from .profile import SeabedProfile, complex_moduli
+from .profile import SeabedProfile, _positive_scalar, _real_scalar, complex_moduli
 
 
 def _positive_gauge_length(length):
@@ -49,16 +50,20 @@ class ModalResult:
     amplitude: dict[str, np.ndarray]
     profile: SeabedProfile
     n_dof: int = 0
-    attenuation: Optional[np.ndarray] = None   #: alpha = Im k (Np/m); zeros for an elastic profile
-    tracking_ok: Optional[np.ndarray] = None   #: False only where an elastic mode's damped continuation failed
-    elastic_rank: Optional[np.ndarray] = None  #: elastic velocity rank of each slot (NaN where empty)
-    diagnostics: Optional[dict] = None         #: per-frequency solver diagnostics (see compute_modes)
+    attenuation: Optional[np.ndarray] = None  #: alpha = Im k (Np/m); zeros for an elastic profile
+    tracking_ok: Optional[np.ndarray] = (
+        None  #: False only where an elastic mode's damped continuation failed
+    )
+    elastic_rank: Optional[np.ndarray] = (
+        None  #: elastic velocity rank of each slot (NaN where empty)
+    )
+    diagnostics: Optional[dict] = None  #: per-frequency solver diagnostics (see compute_modes)
     run_metadata: dict = field(default_factory=dict)
 
     @property
     def source_direction(self):
         """Force used for excitation coefficients. Archives before 0.4.5 used vertical."""
-        return (self.run_metadata or {}).get('settings', {}).get('source_direction', 'vertical')
+        return (self.run_metadata or {}).get("settings", {}).get("source_direction", "vertical")
 
     def sorted_by_velocity(self) -> "ModalResult":
         """Copy with the columns of every output permuted, per frequency, into
@@ -68,59 +73,99 @@ class ModalResult:
         key = np.where(np.isfinite(self.velocity), self.velocity, np.inf)
         perm = np.argsort(key, axis=1, kind="stable")
         take = lambda a: None if a is None else np.take_along_axis(a, perm, axis=1)
-        rank = self.elastic_rank if self.elastic_rank is not None else np.broadcast_to(np.arange(nm, dtype=float), (nf, nm))
+        rank = (
+            self.elastic_rank
+            if self.elastic_rank is not None
+            else np.broadcast_to(np.arange(nm, dtype=float), (nf, nm))
+        )
         diagnostics = copy.deepcopy(self.diagnostics)
-        if diagnostics and 'branch_tracking' in diagnostics:
-            tracked = diagnostics['branch_tracking']
-            tracked['branch_id'] = take(tracked['branch_id'])
-        return ModalResult(self.frequency.copy(), take(self.velocity), {s: take(a) for s, a in self.amplitude.items()},
-                           self.profile, self.n_dof, take(self.attenuation), take(self.tracking_ok), take(np.asarray(rank)),
-                           diagnostics, copy.deepcopy(self.run_metadata))
+        if diagnostics and "branch_tracking" in diagnostics:
+            tracked = diagnostics["branch_tracking"]
+            tracked["branch_id"] = take(tracked["branch_id"])
+        return ModalResult(
+            self.frequency.copy(),
+            take(self.velocity),
+            {s: take(a) for s, a in self.amplitude.items()},
+            self.profile,
+            self.n_dof,
+            take(self.attenuation),
+            take(self.tracking_ok),
+            take(np.asarray(rank)),
+            diagnostics,
+            copy.deepcopy(self.run_metadata),
+        )
 
     def save(self, path, *, overwrite=False):
         """Save numeric arrays and full run records without pickle."""
         from .result_io import save_result
+
         save_result(self, path, overwrite=overwrite)
 
-    def predominant_confidence(self, sensor="uz", gauge_length=None, relative_tolerance=None,
-                               exclude=None):
+    def predominant_confidence(
+        self, sensor="uz", gauge_length=None, relative_tolerance=None, exclude=None
+    ):
         """Numerical separation of the two strongest computed coefficients.
 
         This is not a probability or physical-parameter uncertainty. The
         assumed symmetric amplitude bounds must not overlap for a reliable
-        winner. Automatic results supply their amplitude target; low-level
-        results require an explicit relative_tolerance. Failed tracking or
+        winner. The winner and runner-up indices are columns in the
+        current ordering, as in predominant(). Automatic results supply
+        their amplitude target. Low-level results require an explicit
+        relative_tolerance. Failed tracking or
         unchecked automatic frequencies cannot produce a reliable winner.
         """
-        accuracy=(self.diagnostics or {}).get("accuracy")
+        accuracy = (self.diagnostics or {}).get("accuracy")
         if relative_tolerance is None:
             if gauge_length is not None:
-                raise ValueError("Supply relative_tolerance for finite-gauge amplitudes; automatic checks cover point sensors")
-            if not accuracy or not accuracy.get("amplitudes_checked",False):
-                raise ValueError("Supply relative_tolerance for results without automatic amplitude checks")
-            relative_tolerance=accuracy["tolerances"]["amplitude_rtol"]
-        if not (np.isfinite(relative_tolerance) and 0<=relative_tolerance<1):
+                raise ValueError(
+                    "Supply relative_tolerance for finite-gauge amplitudes; automatic checks cover point sensors"
+                )
+            if not accuracy or not accuracy.get("amplitudes_checked", False):
+                raise ValueError(
+                    "Supply relative_tolerance for results without automatic amplitude checks"
+                )
+            relative_tolerance = accuracy["tolerances"]["amplitude_rtol"]
+        relative_tolerance = _real_scalar(relative_tolerance, "relative_tolerance")
+        if not 0 <= relative_tolerance < 1:
             raise ValueError("relative_tolerance must be finite and in [0,1)")
-        a=self.sensor_amplitude(sensor,gauge_length)
-        nf=len(self.frequency)
-        excluded=np.zeros(self.velocity.shape,bool) if exclude is None else self._exclusion(exclude)
-        velocity=np.full(nf,np.nan);winner=np.full(nf,np.nan);runner=np.full(nf,np.nan)
-        ratio=np.full(nf,np.nan);near_tie=np.zeros(nf,bool);reliable=np.zeros(nf,bool)
+        a = self.sensor_amplitude(sensor, gauge_length)
+        nf = len(self.frequency)
+        excluded = (
+            np.zeros(self.velocity.shape, bool) if exclude is None else self._exclusion(exclude)
+        )
+        velocity = np.full(nf, np.nan)
+        winner = np.full(nf, np.nan)
+        runner = np.full(nf, np.nan)
+        ratio = np.full(nf, np.nan)
+        near_tie = np.zeros(nf, bool)
+        reliable = np.zeros(nf, bool)
         for i in range(nf):
-            valid=np.flatnonzero(np.isfinite(a[i]) & (a[i]>0) & np.isfinite(self.velocity[i])
-                                 & ~excluded[i])
-            if not len(valid):continue
-            order=valid[np.argsort(-a[i,valid],kind="stable")]
-            j=order[0];winner[i]=j;velocity[i]=self.velocity[i,j]
-            if len(order)>1:
-                runner[i]=order[1];ratio[i]=a[i,order[1]]/a[i,j]
-                near_tie[i]=ratio[i]>=(1-relative_tolerance)/(1+relative_tolerance)
-            tracked=self.tracking_ok is None or self.tracking_ok[i].all()
-            checked=accuracy is None or bool(accuracy["frequency_converged"][i])
-            reliable[i]=tracked and checked and not near_tie[i]
-        return {"velocity": velocity,"mode_index": winner,"runner_up_index": runner,
-                    "runner_up_ratio": ratio,"near_tie": near_tie,"reliable": reliable,
-                    "relative_tolerance": float(relative_tolerance),"interpretation": "numerical amplitude separation among computed modes"}
+            valid = np.flatnonzero(
+                np.isfinite(a[i]) & (a[i] > 0) & np.isfinite(self.velocity[i]) & ~excluded[i]
+            )
+            if not len(valid):
+                continue
+            order = valid[np.argsort(-a[i, valid], kind="stable")]
+            j = order[0]
+            winner[i] = j
+            velocity[i] = self.velocity[i, j]
+            if len(order) > 1:
+                runner[i] = order[1]
+                ratio[i] = a[i, order[1]] / a[i, j]
+                near_tie[i] = ratio[i] >= (1 - relative_tolerance) / (1 + relative_tolerance)
+            tracked = self.tracking_ok is None or self.tracking_ok[i].all()
+            checked = accuracy is None or bool(accuracy["frequency_converged"][i])
+            reliable[i] = tracked and checked and not near_tie[i]
+        return {
+            "velocity": velocity,
+            "mode_index": winner,
+            "runner_up_index": runner,
+            "runner_up_ratio": ratio,
+            "near_tie": near_tie,
+            "reliable": reliable,
+            "relative_tolerance": float(relative_tolerance),
+            "interpretation": "numerical amplitude separation among computed modes",
+        }
 
     def _exclusion(self, mask) -> np.ndarray:
         m = np.asarray(mask)
@@ -134,8 +179,8 @@ class ModalResult:
         negative values mark modes close to or beyond the half-space shear
         cutoff, where the PMDL discretization error is largest."""
         if self.profile.frequency_dependent:
-            speeds=self._halfspace_reference_speeds()
-            return 1.0-self.velocity/speeds[:,None]
+            speeds = self._halfspace_reference_speeds()
+            return 1.0 - self.velocity / speeds[:, None]
         return 1.0 - self.velocity / self.profile.halfspace.vs
 
     @property
@@ -148,13 +193,19 @@ class ModalResult:
         about 1e-9). Use ``halfspace_decay_ratio`` and ``convergence_check``
         to judge such modes."""
         with np.errstate(invalid="ignore"):
-            cutoff=self._halfspace_reference_speeds()[:,None] if self.profile.frequency_dependent else self.profile.halfspace.vs
+            cutoff = (
+                self._halfspace_reference_speeds()[:, None]
+                if self.profile.frequency_dependent
+                else self.profile.halfspace.vs
+            )
             return np.isfinite(self.velocity) & (self.velocity >= cutoff)
 
     def _halfspace_reference_speeds(self):
-        settings=(self.run_metadata or {}).get("settings",{})
-        damping=float(settings.get("damping",0.) or 0.)
-        return np.array([self.profile.at_frequency(fi,damping).halfspace.vs for fi in self.frequency])
+        settings = (self.run_metadata or {}).get("settings", {})
+        damping = float(settings.get("damping", 0.0) or 0.0)
+        return np.array(
+            [self.profile.at_frequency(fi, damping).halfspace.vs for fi in self.frequency]
+        )
 
     @property
     def halfspace_decay_ratio(self) -> np.ndarray:
@@ -170,18 +221,30 @@ class ModalResult:
         or less, and slots above 0.65 had errors of 3.5e-5 or less; between
         those values accurate and less accurate slots overlap. A heuristic
         screen from a small calibration, not a guarantee."""
-        settings = (self.run_metadata or {}).get("settings", {}) if isinstance(self.run_metadata, dict) else {}
+        settings = (
+            (self.run_metadata or {}).get("settings", {})
+            if isinstance(self.run_metadata, dict)
+            else {}
+        )
         damping = float(settings.get("damping", 0.0) or 0.0)
         hs = self.profile.halfspace
         if self.profile.frequency_dependent:
-            mu=np.array([complex_moduli(self.profile.at_frequency(fi,damping).halfspace,damping)[1]
-                         for fi in self.frequency])[:,None]
+            mu = np.array(
+                [
+                    complex_moduli(self.profile.at_frequency(fi, damping).halfspace, damping)[1]
+                    for fi in self.frequency
+                ]
+            )[:, None]
         else:
             _, mu = complex_moduli(hs, damping)
         w = 2 * np.pi * self.frequency[:, None]
         k = self.complex_wavenumber
         with np.errstate(invalid="ignore", divide="ignore"):
-            nu = np.sqrt(k * k - w * w * hs.density / (mu if self.profile.frequency_dependent else complex(mu)) + 0j)
+            nu = np.sqrt(
+                k * k
+                - w * w * hs.density / (mu if self.profile.frequency_dependent else complex(mu))
+                + 0j
+            )
             nu = np.where(nu.real < 0, -nu, nu)
             out = nu.real / np.abs(nu)
         return np.where(np.isfinite(self.velocity), out, np.nan)
@@ -190,7 +253,8 @@ class ModalResult:
         """True where ``halfspace_decay_ratio`` is below ``threshold``
         (default 0.65, see that property for its calibration). Flagged modes
         should be confirmed with ``convergence_check`` or excluded."""
-        if not (np.isfinite(threshold) and 0 < threshold <= 1):
+        threshold = _positive_scalar(threshold, "threshold")
+        if threshold > 1:
             raise ValueError("threshold must be in (0, 1]")
         r = self.halfspace_decay_ratio
         with np.errstate(invalid="ignore"):
@@ -201,8 +265,7 @@ class ModalResult:
         that the 0.1.7 search band, vmax = halfspace.vs - 1 m/s, could
         exclude), plus all ``above_cutoff`` slots. A diagnostic for comparing
         with 0.1.7 results, not an accuracy test."""
-        if not (np.isfinite(band) and band > 0):
-            raise ValueError("band must be positive and finite")
+        band = _positive_scalar(band, "band")
         g = self.cutoff_gap
         with np.errstate(invalid="ignore"):
             return np.isfinite(g) & (g <= band)
@@ -224,7 +287,9 @@ class ModalResult:
     def wavenumber(self) -> np.ndarray:
         return 2 * np.pi * self.frequency[:, None] / self.velocity
 
-    def sensor_amplitude(self, sensor: str = "uz", gauge_length: Optional[float] = None) -> np.ndarray:
+    def sensor_amplitude(
+        self, sensor: str = "uz", gauge_length: Optional[float] = None
+    ) -> np.ndarray:
         """Return the magnitude of each sensor's modal Hankel coefficient.
         
         Parameters
@@ -265,8 +330,12 @@ class ModalResult:
             a = a * factor
         return a
 
-    def predominant(self, sensor: str = "uz", gauge_length: Optional[float] = None,
-                    exclude: Optional[np.ndarray] = None) -> tuple[np.ndarray, np.ndarray]:
+    def predominant(
+        self,
+        sensor: str = "uz",
+        gauge_length: Optional[float] = None,
+        exclude: Optional[np.ndarray] = None,
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Select the largest coefficient among computed modes of one sensor.
         
         Parameters
@@ -284,7 +353,10 @@ class ModalResult:
         velocity : ndarray, shape (n_frequency,)
             Phase speed of the selected rank, m/s; NaN with no usable coefficient.
         mode_index : ndarray, shape (n_frequency,)
-            Selected zero-based local elastic rank; NaN when absent.
+            Zero-based column in this result, NaN when absent. In the
+            original ordering the column equals the local elastic rank.
+            After sorted_by_velocity(), read elastic_rank[i, int(mode_index[i])]
+            for a finite pick to recover the original rank.
         
         Notes
         -----
@@ -305,10 +377,13 @@ class ModalResult:
         none = ~np.isfinite(a).any(axis=1)
         v = self.velocity[np.arange(len(idx)), idx]
         v[none] = np.nan
-        idx = idx.astype(float); idx[none] = np.nan
+        idx = idx.astype(float)
+        idx[none] = np.nan
         return v, idx
 
-    def normalized_amplitude(self, sensor: str = "uz", gauge_length: Optional[float] = None) -> np.ndarray:
+    def normalized_amplitude(
+        self, sensor: str = "uz", gauge_length: Optional[float] = None
+    ) -> np.ndarray:
         """Amplitudes divided by the per-frequency maximum."""
         a = self.sensor_amplitude(sensor, gauge_length)
         if a.shape[1] == 0:
@@ -316,5 +391,3 @@ class ModalResult:
         with np.errstate(invalid="ignore"):
             mx = np.max(np.where(np.isfinite(a), a, -np.inf), axis=1, keepdims=True)
         return a / np.where(np.isfinite(mx), mx, np.nan)
-
-

@@ -16,7 +16,13 @@ from scipy.optimize import linear_sum_assignment
 
 from .cache import ElasticReferenceCache
 from .control import CalculationInterrupted, checkpoint, controlled
-from .profile import SeabedProfile
+from .profile import (
+    SeabedProfile,
+    _boolean,
+    _damping_ratio,
+    _integer_count,
+    _positive_scalar,
+)
 from .provenance import run_metadata as build_run_metadata
 from .tlm import (
     MeshLimitError,
@@ -99,26 +105,19 @@ class AccuracyOptions:
             "mode_match_rtol",
             "log_amplitude_tol",
         ):
-            value = getattr(self, name)
-            if not (np.isfinite(value) and value > 0):
-                raise ValueError(f"{name} must be positive and finite")
+            object.__setattr__(self, name, _positive_scalar(getattr(self, name), name))
         if self.amplitude_floor >= 1 or self.mode_match_rtol >= 1:
             raise ValueError("amplitude_floor and mode_match_rtol must be less than one")
         for name in ("max_refinements", "max_solver_calls", "max_dof", "initial_n_pml"):
+            object.__setattr__(self, name, _integer_count(getattr(self, name), name))
+        for name in ("initial_pml_growth", "frequency_band_ratio", "max_distance"):
             value = getattr(self, name)
-            if not (np.isfinite(float(value)) and int(value) == value and value >= 1):
-                raise ValueError(f"{name} must be a positive integer")
-            object.__setattr__(self, name, int(value))
-        if not (np.isfinite(self.initial_pml_growth) and self.initial_pml_growth > 1):
+            if name == "initial_pml_growth" or value is not None:
+                object.__setattr__(self, name, _positive_scalar(value, name))
+        if self.initial_pml_growth <= 1:
             raise ValueError("initial_pml_growth must exceed one")
-        if self.frequency_band_ratio is not None and not (
-            np.isfinite(self.frequency_band_ratio) and self.frequency_band_ratio > 1
-        ):
+        if self.frequency_band_ratio is not None and self.frequency_band_ratio <= 1:
             raise ValueError("frequency_band_ratio must exceed one or be None")
-        if self.max_distance is not None and not (
-            np.isfinite(self.max_distance) and self.max_distance > 0
-        ):
-            raise ValueError("max_distance must be positive and finite or None")
 
 
 class AccuracyError(RuntimeError):
@@ -279,6 +278,29 @@ def _combine(mesh: MeshOptions, names, variants) -> MeshOptions:
     return replace(mesh, **changes)
 
 
+def _trial_record(result):
+    """Save a snapshot in the frequency order of this band, including retries."""
+    fields = (
+        "n_failed",
+        "near_real_discarded",
+        "solver_used",
+        "max_damping_used",
+        "coupling_ratio",
+        "roundoff_gap_ratio",
+        "reduced_used",
+        "reduced_fallback_reason",
+        "sparse_used",
+        "sparse_fallback",
+        "sparse_fallback_reason",
+        "sparse_stages",
+    )
+    return {
+        "settings": result.run_metadata["settings"].copy(),
+        "n_dof": result.n_dof,
+        **{key: result.diagnostics[key].copy() for key in fields if key in result.diagnostics},
+    }
+
+
 def _compute_band(
     profile: SeabedProfile,
     frequencies: Iterable[float],
@@ -325,7 +347,7 @@ def _compute_band(
 
     def solve(opt, *, confirm=False):
         nonlocal calls, last
-        # Sparse trials are provisional. Always solve the combined refinement
+        # Accelerated trials are provisional. Always solve the combined refinement
         # with the complete dense spectrum, even if this mesh has been tried.
         solver = "dense" if confirm or profile.max_damping(damping) == 0 else damped_solver
         key = (opt, solver)
@@ -336,7 +358,9 @@ def _compute_band(
         checkpoint("accuracy_solve_started", solver_calls=work[0], mesh=asdict(opt))
         reference = None
         if reference_cache is not None and profile.max_damping(damping) > 0:
-            reference = reference_cache.get_or_build(profile, f, opt, damping=damping, n_jobs=n_jobs)
+            reference = reference_cache.get_or_build(
+                profile, f, opt, damping=damping, n_jobs=n_jobs
+            )
         calls += 1
         work[0] += 1
         result = compute_modes(
@@ -352,18 +376,7 @@ def _compute_band(
             strict=False,
             reference=reference,
         )
-        solve_history.append(
-            {
-                "settings": result.run_metadata["settings"],
-                "n_dof": result.n_dof,
-                "n_failed": result.diagnostics["n_failed"].copy(),
-                "near_real_discarded": result.diagnostics["near_real_discarded"].copy(),
-                "sparse_used": result.diagnostics["sparse_used"].copy(),
-                "sparse_fallback": result.diagnostics["sparse_fallback"].copy(),
-                "sparse_fallback_reason": result.diagnostics["sparse_fallback_reason"].copy(),
-                "sparse_stages": result.diagnostics["sparse_stages"].copy(),
-            }
-        )
+        solve_history.append(_trial_record(result))
         if result.diagnostics["n_failed"].any() and work[0] < accuracy.max_solver_calls:
             calls += 1
             work[0] += 1
@@ -382,18 +395,7 @@ def _compute_band(
                 continuation_max_solves=512,
                 reference=reference,
             )
-            solve_history.append(
-                {
-                    "settings": result.run_metadata["settings"],
-                    "n_dof": result.n_dof,
-                    "n_failed": result.diagnostics["n_failed"].copy(),
-                    "near_real_discarded": result.diagnostics["near_real_discarded"].copy(),
-                    "sparse_used": result.diagnostics["sparse_used"].copy(),
-                    "sparse_fallback": result.diagnostics["sparse_fallback"].copy(),
-                    "sparse_fallback_reason": result.diagnostics["sparse_fallback_reason"].copy(),
-                    "sparse_stages": result.diagnostics["sparse_stages"].copy(),
-                }
-            )
+            solve_history.append(_trial_record(result))
         cache[key] = result
         last = result
         checkpoint("accuracy_solve_finished", solver_calls=work[0], n_dof=result.n_dof)
@@ -535,8 +537,13 @@ def _merge_bands(
         "sparse_used",
         "sparse_fallback",
         "sparse_stages",
+        "reduced_used",
     )
     diag = {name: np.full(len(f), -1, int) for name in (*integer_fields, "n_dof_by_frequency")}
+    diag["solver_used"] = np.full(len(f), "", dtype="U7")
+    for key in ("max_damping_used", "coupling_ratio", "roundoff_gap_ratio"):
+        diag[key] = np.full(len(f), np.nan)
+    diag["reduced_fallback_reason"] = np.full(len(f), "", dtype="U40")
     diag["sparse_fallback_reason"] = np.full(len(f), "", dtype="U40")
     diag["max_ratio"] = np.full(len(f), np.nan)
     diag["effective_vmax_by_frequency"] = np.full(len(f), np.nan)
@@ -558,7 +565,16 @@ def _merge_bands(
         trk[rows, :n] = r.tracking_ok[src]
         for sensor in amp:
             amp[sensor][rows, :n] = r.amplitude[sensor][src]
-        for name in (*integer_fields, "max_ratio", "sparse_fallback_reason"):
+        for name in (
+            *integer_fields,
+            "max_ratio",
+            "sparse_fallback_reason",
+            "solver_used",
+            "max_damping_used",
+            "coupling_ratio",
+            "roundoff_gap_ratio",
+            "reduced_fallback_reason",
+        ):
             diag[name][rows] = r.diagnostics[name][src]
         sizes = r.diagnostics.get("n_dof_by_frequency")
         diag["n_dof_by_frequency"][rows] = r.n_dof if sizes is None else sizes[src]
@@ -650,14 +666,16 @@ def compute_modes_auto(
     cache: Optional[ElasticReferenceCache] = None,
     control=None,
     source_direction: str = "vertical",
-    damped_solver: str = "dense",
+    damped_solver: str = "auto",
 ) -> ModalResult:
     """Calculate trapped P-SV modes with independent and combined mesh checks.
 
     Parameters
     ----------
-    damped_solver : {"dense", "sparse"}, optional
-        The default is dense. In sparse mode, only preliminary mesh trials
+    damped_solver : {"auto", "dense", "sparse", "reduced"}, optional
+        Default "auto" screens preliminary damped trials using conditioning,
+        coupling and spectral separation at each frequency. Explicit "reduced"
+        requests it for all damped trials. In sparse mode, preliminary trials
         use local corrections. Every accepted band ends with a dense combined
         refinement. See diagnostics["accuracy"]["bands"][i]["solve_history"]
         for the solver, discarded roots and fallbacks at each trial.
@@ -688,8 +706,8 @@ def compute_modes_auto(
         Default: 0.0.
         Nonnegative dimensionless fallback D for materials without explicit
         dp/ds. Per-material P/S ratios override it. Modal solvers default to 0;
-        synthesis requires explicit positive loss in every solid or a positive
-        scalar for solids without ratios.
+        synthesis requires explicit ratios or a scalar for unspecified solids.
+        Use zero for elastic material.
     n_jobs : int, optional
         Default: 1.
         Positive number of frequency worker threads. Use one BLAS thread per
@@ -736,8 +754,8 @@ def compute_modes_auto(
     from .tlm import _check_psv_source
 
     _check_psv_source(source_direction)
-    if damped_solver not in ("dense", "sparse"):
-        raise ValueError("damped_solver must be dense or sparse")
+    if damped_solver not in ("auto", "dense", "sparse", "reduced"):
+        raise ValueError("damped_solver must be auto, dense, sparse or reduced")
     f = _check_frequencies(frequencies)
     if (
         mesh is not None
@@ -747,9 +765,14 @@ def compute_modes_auto(
         raise ValueError("design_frequency_hz must cover every requested frequency")
     if not isinstance(accuracy, AccuracyOptions):
         raise TypeError("accuracy must be AccuracyOptions")
-    if not (np.isfinite(damping) and 0 <= damping < .5):
-        raise ValueError("damping must be a finite ratio in [0, 0.5)")
-    if isinstance(n_jobs,(bool,np.bool_)) or not isinstance(n_jobs,(int,np.integer)) or n_jobs < 1:
+    damping = _damping_ratio(damping)
+    strict = _boolean(strict, "strict")
+    amplitudes = _boolean(amplitudes, "amplitudes")
+    if (
+        isinstance(n_jobs, (bool, np.bool_))
+        or not isinstance(n_jobs, (int, np.integer))
+        or n_jobs < 1
+    ):
         raise ValueError("n_jobs must be a positive integer")
     if cache is not None and not isinstance(cache, ElasticReferenceCache):
         raise TypeError("cache must be ElasticReferenceCache or None")

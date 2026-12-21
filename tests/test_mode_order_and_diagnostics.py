@@ -88,7 +88,7 @@ def test_mode_order_does_not_relabel_a_physical_branch(tmp_path):
     assert np.all(v[:, 4] <= v[:, 5])
     assert ids[0, 4] == ids[-1, 5] and ids[0, 5] == ids[-1, 4]
     assert a[0, 4] < a[0, 5] and a[-1, 4] > a[-1, 5]
-    for j, x, u, b, label in ui._segments(t, None, "speed"):
+    for j, x, u, b, _label in ui._segments(t, None, "speed"):
         if j in (4, 5):
             assert np.count_nonzero(np.isnan(x)) == 1
             np.testing.assert_equal(u[np.isfinite(x)], v[:, j])

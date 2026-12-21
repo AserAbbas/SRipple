@@ -4,7 +4,7 @@
 
 Depth $z$ increases downward from the ground surface or seabed. With the time factor $e^{-i\omega t}$ and the spatial factor $e^{ikx}$, a wave travelling in the positive $x$ direction decays when $\mathrm{Im}(k)>0$. The attenuation coefficient is $\mathrm{Im}(k)$ in Np/m.
 
-The horizontal point force acts in the $+y$ direction at $(x_s,0,0)$, where $x_s$ is the source position. Receivers lie along the $x$ axis. They measure displacement, velocity or acceleration along $+y$ on both sides of the source. Radial receivers instead point away from the source. Version 0.5.2 supports surface sources and receivers with the array orientations described here.
+The horizontal point force acts in the $+y$ direction at $(x_s,0,0)$, where $x_s$ is the source position. Receivers lie along the $x$ axis. They measure displacement, velocity or acceleration along $+y$ on both sides of the source. Radial receivers instead point away from the source. Version 0.6.0 supports surface sources and receivers with the array orientations described here.
 
 A vertical force produces zero transverse motion along this line. For a transverse force, radial motion, vertical motion and pressure vanish on the line by symmetry. The notebook offers the sensor groups that can record a response.
 

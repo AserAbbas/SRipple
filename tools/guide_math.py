@@ -98,6 +98,13 @@ def on_page_content(html, *, page, **kwargs):
     dollars = sum(marker.strip() == "$$" for marker in markers)
     expected = len(markers) - dollars // 2
     rendered = _FORMULA.sub(_render, html)
+    # Some unsupported commands survive conversion as visible MathML text.
+    if re.search(r"<m(?:i|o|text)\b[^>]*>[^<]*\\[a-zA-Z]+", rendered):
+        raise PluginError(f"Unrendered command in MathML on {page.file.src_uri}")
+    paragraphs = re.findall(r"<p>(.*?)</p>", rendered, re.DOTALL)
+    for paragraph in set(paragraphs):
+        if len(paragraph) > 80 and paragraphs.count(paragraph) >= 3:
+            raise PluginError(f"Repeated paragraph on {page.file.src_uri}: {paragraph[:70]}")
     _check_prose(rendered, page.file.src_uri)
     if (dollars % 2 or rendered.count('class="sr-equation"') != expected
             or 'class="arithmatex"' in rendered):

@@ -21,4 +21,14 @@ The documentation build converts TeX into native MathML before indexing the page
 - [Code quality](https://github.com/AserAbbas/SRipple/actions/workflows/quality.yml) runs Ruff. Syntax errors, invalid comparisons and undefined names fail the check. Unused imports and variables appear in the summary for review.
 - [Codecov](https://github.com/AserAbbas/SRipple/actions/workflows/codecov.yml) accepts reports from successful main-branch push runs of Tests. The upload uses GitHub OpenID Connect. To retry the upload, run the workflow with the numeric Tests run ID.
 
-The distribution workflow remains separate. None of these checks publishes a package to PyPI.
+The manually started distribution workflow also runs the tests, documentation and quality workflows at the same revision. A public upload requires all three checks and the distribution build to pass, the intended version tag and an explicit publish selection. None of these checks publishes a package to PyPI.
+
+## Before tagging a release
+
+Add `date-released: YYYY-MM-DD` to the top level of `CITATION.cff` using the actual release date. Confirm the version, rebuild the distributions and check the citation in the source archive and wheel before tagging that commit. The publication workflow checks the tag, version and date. Untagged candidate checks can run without a date.
+
+For a new numerical reference, run both installed notebooks against the previous arrays first. Inspect any differences in units and relative to each array peak, and explain changes before replacing a reference. Rebuild the package and verify a second installation against the refreshed arrays. Keep these checks separate from comparisons with independent solutions.
+
+## Refresh both notebook previews
+
+After both installed examples pass, use the environment with Mistune 3 and Pygments to run `python tools/build_previews.py check-output`. Supply the folder produced by `verification/check_notebooks.py`. The previews use the visible settings in this checkout and the eight exported figures. Check that the settings match the executed examples. Then rebuild the guide and packages.

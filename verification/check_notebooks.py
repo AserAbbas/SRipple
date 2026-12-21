@@ -1,4 +1,4 @@
-"""Run SRipple's installed Synthetic Simulation notebook with the current Python kernel, away from source."""
+"""Run SRipple's installed simulation and decomposition notebooks with the current Python kernel, away from source."""
 import argparse
 import json
 import os
@@ -9,6 +9,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 SAMPLES = {
+    'wavefield_decomposition': "accept=np.stack([o.receiver_accepted for o in results.values()]),total=np.stack([o.total for o in results.values()]),R=np.stack([o.rayleigh for o in results.values()]),P=np.stack([o.p for o in results.values()]),SV=np.stack([o.sv for o in results.values()])",
     'synthetic_simulation': "traces=simulation_result['groups'][0]['traces'],f=simulation_result['frequency_hz'],spectra=simulation_result['groups'][0]['spectra'],picks=dispersion_outputs[0][1]['picks_m_s']",
 }
 
@@ -44,7 +45,11 @@ def combine_notebook_coverage(checkout, files):
             if str(source) in mapped:
                 raise RuntimeError(f"Duplicate source path for {source}")
             mapped[str(source)] = other.lines(filename) or []
-        if not mapped.get(str(src / "notebook" / "steps.py")):
+        backend = {
+            ".coverage.wavefield_decomposition": "wavefield.py",
+            ".coverage.synthetic_simulation": "steps.py",
+        }.get(f.name)
+        if not backend or not mapped.get(str(src / "notebook" / backend)):
             raise RuntimeError(f"Notebook backend was not exercised in {f}")
         data.add_lines(mapped)
     suite.save()
@@ -54,7 +59,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output",type=Path,help="New output directory")
     parser.add_argument("--reference",type=Path,default=Path(__file__).resolve().parent/"python_reference",
-                        help="Directory with the synthetic reference NPZ file. Defaults to the supplied Python 3.12 run.")
+                        help="Directory with reference arrays for both examples. Defaults to the supplied Python 3.12 run.")
     parser.add_argument("--coverage", action="store_true",
                         help="Record package line hits inside the kernel (requires coverage.py).")
     options = parser.parse_args()
@@ -76,14 +81,20 @@ def main():
     installed = Path(sys.prefix)/'share'/'sripple'
     directory = dest/'standalone notebook'
     directory.mkdir()
-    shutil.copy2(installed/'examples'/'synthetic_simulation.ipynb', directory)
+    for example in SAMPLES:
+        shutil.copy2(installed / 'examples' / (example+'.ipynb'), directory)
     meta = {k:version(k) for k in ("sripple","numpy","scipy","matplotlib","ipykernel","jupyterlab","disba","numba","obspy")}
     meta['python']=sys.version.split()[0]
     print(meta,flush=True)
     report={"environment":meta,"cases":{}}
     errors=[]
     for name,expr in SAMPLES.items():
+        os.environ["SRIPPLE_NOTEBOOK_OUTPUT_PARENT"] = str(dest / "outputs" / name)
         book=nb.read(directory/(name+'.ipynb'),4)
+        if name == 'wavefield_decomposition':
+            for cell in book.cells:
+                if cell.cell_type=='code' and cell.source.startswith('EXPORT = False'):
+                    cell.source=cell.source.replace('EXPORT = False', 'EXPORT = True', 1)
         start=time.monotonic()
         print(name,'started',flush=True)
         probe = ("import sys, pathlib\n"
@@ -107,18 +118,21 @@ def main():
         try:
             runner.execute()
             figures=sum('image/png' in o.get("data",{}) for c in book.cells for o in c.get("outputs",[]))
-            expected = {'synthetic_simulation': 5}
+            expected = {'synthetic_simulation': 5, 'wavefield_decomposition': 3}
             if options.coverage:
                 from coverage import CoverageData
                 hits = CoverageData(basename=str(cov_path))
                 hits.read()
-                steps = package.parent / "notebook" / "steps.py"
+                steps = package.parent / "notebook" / ("wavefield.py" if name == "wavefield_decomposition" else "steps.py")
                 assert hits.lines(str(steps)), "No notebook backend lines were measured"
-            for filename in ("simulation_records.npz", "simulation_settings.json",
+            required = ("simulation_records.npz", "simulation_settings.json",
                              "notebook_settings.json", "dispersion_group_0.npz",
                              "profile.png", "geometry.png", "source.png",
-                             "waterfall_group_0.png", "dispersion_group_0.png"):
-                files = list((dest / "outputs").rglob(filename))
+                             "waterfall_group_0.png", "dispersion_group_0.png")
+            if name == "wavefield_decomposition":
+                required = ("components.png", "profile.png", "survey.png", "wavefield_components.csv", "notebook_settings.json")
+            for filename in required:
+                files = list((dest / "outputs" / name).rglob(filename))
                 assert any(f.stat().st_size > 0 and "dry_comparison" not in f.parts for f in files), filename
             assert figures==expected[name], f"Expected {expected[name]} figures, got {figures}."
             print('figures',figures,'seconds',round(time.monotonic()-start,1),flush=True)
@@ -151,7 +165,7 @@ def main():
             (dest/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     if errors:
         raise SystemExit('Failed checks: '+', '.join(errors))
-    print('Synthetic Simulation checks passed.')
+    print('Both installed notebook checks passed.')
 
 
 if __name__=='__main__':

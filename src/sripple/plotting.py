@@ -1,26 +1,47 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Optional matplotlib helpers."""
+
 from __future__ import annotations
 
 import numpy as np
 
 from .tlm import ModalResult
 
-__all__ = ["plot_modes", "plot_profile", "plot_mode_shapes", "plot_displacement", "plot_continuum_comparison"]
+__all__ = [
+    "plot_modes",
+    "plot_profile",
+    "plot_mode_shapes",
+    "plot_displacement",
+    "plot_continuum_comparison",
+]
 
 
 def _lines(result):
     if (result.diagnostics or {}).get("branch_tracking"):
         from .tracking import branch_curves
+
         for j, f, v, a, _ in branch_curves(result):
             yield j, f, v, a, f"B{j}"
     else:
         for j, v in enumerate(result.velocity.T):
-            yield j, result.frequency, v, None if result.attenuation is None else result.attenuation[:, j], f"M{j}"
+            yield (
+                j,
+                result.frequency,
+                v,
+                None if result.attenuation is None else result.attenuation[:, j],
+                f"M{j}",
+            )
 
 
-def plot_modes(result: ModalResult, sensor: str = "uz", ax=None, max_modes: int = 6,
-               mode_color: str = "0.6", pred_color: str = "#1f4e79", label_modes: bool = True):
+def plot_modes(
+    result: ModalResult,
+    sensor: str = "uz",
+    ax=None,
+    max_modes: int = 6,
+    mode_color: str = "0.6",
+    pred_color: str = "#1f4e79",
+    label_modes: bool = True,
+):
     """Plot theoretical P-SV speeds and the sensor coefficient winner.
     
     Parameters
@@ -65,14 +86,24 @@ def plot_modes(result: ModalResult, sensor: str = "uz", ax=None, max_modes: int 
     for m, x, speed, _, name in _lines(result):
         if m >= max_modes:
             break
-        ax.plot(x, speed, color=mode_color, lw=1.0, marker='.' if len(x)==1 else None)
+        ax.plot(x, speed, color=mode_color, lw=1.0, marker="." if len(x) == 1 else None)
         if label_modes:
             last = np.where(np.isfinite(speed))[0]
             if len(last):
                 ax.text(x[last[-1]] * 1.01, speed[last[-1]], name, fontsize=8, va="center")
     v, _ = result.predominant(sensor)
-    ax.plot(f, v, "o", ms=3.5, color=pred_color, mec="white", mew=0.4, label=f"Predominant ({sensor}, {result.source_direction} force)")
-    ax.set_xlabel("Frequency (Hz)"); ax.set_ylabel("Phase velocity (m/s)")
+    ax.plot(
+        f,
+        v,
+        "o",
+        ms=3.5,
+        color=pred_color,
+        mec="white",
+        mew=0.4,
+        label=f"Predominant ({sensor}, {result.source_direction} force)",
+    )
+    ax.set_xlabel("Frequency (Hz)")
+    ax.set_ylabel("Phase velocity (m/s)")
     return ax
 
 
@@ -111,15 +142,17 @@ def plot_profile(profile, ax=None, max_depth=None, **kw):
     ax = ax or plt.gca()
     z, v = profile.depth_profile(max_depth)
     ax.plot(v, z, **kw)
-    ax.set_ylim(z.max(), 0); ax.set_xlabel("Vs (m/s)"); ax.set_ylabel("Depth below solid surface (m)")
+    ax.set_ylim(z.max(), 0)
+    ax.set_xlabel("Vs (m/s)")
+    ax.set_ylabel("Depth below solid surface (m)")
     return ax
-
 
 
 def _mode_colour(index):
     import matplotlib.pyplot as plt
-    colours=list(plt.get_cmap('tab10').colors)+list(plt.get_cmap('tab20').colors[1::2])
-    return colours[index%len(colours)]
+
+    colours = list(plt.get_cmap("tab10").colors) + list(plt.get_cmap("tab20").colors[1::2])
+    return colours[index % len(colours)]
 
 
 def plot_mode_shapes(shapes):
@@ -143,26 +176,47 @@ def plot_mode_shapes(shapes):
     import matplotlib.pyplot as plt
 
     from .continuum import ModeShape
-    shapes=list(shapes)
-    if not shapes or not all(isinstance(shape,ModeShape) for shape in shapes):
-        raise ValueError('Supply one or more ModeShape objects')
-    if any(shape.frequency!=shapes[0].frequency or shape.profile!=shapes[0].profile for shape in shapes):
-        raise ValueError('Mode shapes must share one frequency and profile')
-    fig,axes=plt.subplots(1,2,figsize=(9,5),sharey=True)
+
+    shapes = list(shapes)
+    if not shapes or not all(isinstance(shape, ModeShape) for shape in shapes):
+        raise ValueError("Supply one or more ModeShape objects")
+    if any(
+        shape.frequency != shapes[0].frequency or shape.profile != shapes[0].profile
+        for shape in shapes
+    ):
+        raise ValueError("Mode shapes must share one frequency and profile")
+    fig, axes = plt.subplots(1, 2, figsize=(9, 5), sharey=True)
     for shape in shapes:
-        for ax,values in zip(axes,(shape.uz,shape.ux)):
-            ax.plot(np.abs(values),shape.depth,color=_mode_colour(shape.mode_index),lw=1.8,label='M'+str(shape.mode_index))
-    boundaries=np.cumsum([layer.thickness for layer in shapes[0].profile.layers])
-    for ax,title in zip(axes,('Vertical displacement |uz|','Horizontal displacement |ux|')):
-        for depth in boundaries:ax.axhline(depth,color='.7',lw=.8,ls=':')
-        ax.set(xlabel='Relative displacement',title=title,ylim=(max(shape.depth[-1] for shape in shapes),0),xlim=(0,1.05))
-        ax.grid(alpha=.2);ax.legend(fontsize=8)
-    axes[0].set_ylabel('Depth below solid surface (m)')
-    fig.suptitle(f'Continuum mode shapes at {shapes[0].frequency:g} Hz\nEach mode normalized separately; ux and uz share its scale',fontsize=11)
-    fig.tight_layout();return fig
+        for ax, values in zip(axes, (shape.uz, shape.ux)):
+            ax.plot(
+                np.abs(values),
+                shape.depth,
+                color=_mode_colour(shape.mode_index),
+                lw=1.8,
+                label="M" + str(shape.mode_index),
+            )
+    boundaries = np.cumsum([layer.thickness for layer in shapes[0].profile.layers])
+    for ax, title in zip(axes, ("Vertical displacement |uz|", "Horizontal displacement |ux|")):
+        for depth in boundaries:
+            ax.axhline(depth, color=".7", lw=0.8, ls=":")
+        ax.set(
+            xlabel="Relative displacement",
+            title=title,
+            ylim=(max(shape.depth[-1] for shape in shapes), 0),
+            xlim=(0, 1.05),
+        )
+        ax.grid(alpha=0.2)
+        ax.legend(fontsize=8)
+    axes[0].set_ylabel("Depth below solid surface (m)")
+    fig.suptitle(
+        f"Continuum mode shapes at {shapes[0].frequency:g} Hz\nEach mode normalized separately; ux and uz share its scale",
+        fontsize=11,
+    )
+    fig.tight_layout()
+    return fig
 
 
-def plot_displacement(shape,*,wavelengths=2.,phase_degrees=0.,samples=161):
+def plot_displacement(shape, *, wavelengths=2.0, phase_degrees=0.0, samples=161):
     """Display one relative modal plane-wave displacement snapshot.
     
     Parameters
@@ -191,24 +245,41 @@ def plot_displacement(shape,*,wavelengths=2.,phase_degrees=0.,samples=161):
     import matplotlib.pyplot as plt
 
     from .continuum import displacement_snapshot
-    if not np.isfinite(wavelengths) or wavelengths<=0:raise ValueError('wavelengths must be positive and finite')
-    if isinstance(samples,(bool,np.bool_)) or int(samples)!=samples or samples<3:raise ValueError('samples must be an integer >= 3')
-    wavelength=2*np.pi/shape.wavenumber.real
-    x=np.linspace(0,wavelengths*wavelength,int(samples))
-    ux,uz=displacement_snapshot(shape,x,phase_radians=np.deg2rad(phase_degrees))
-    fig,axes=plt.subplots(1,2,figsize=(11,4.7),sharey=True)
-    for ax,values,title in zip(axes,(uz,ux),('Vertical displacement uz','Horizontal displacement ux')):
-        image=ax.pcolormesh(x,shape.depth,values,shading='auto',cmap='RdBu_r',vmin=-1,vmax=1)
-        ax.set(xlabel='Distance from phase origin (m)',title=title,ylim=(shape.depth[-1],0))
-        for depth in np.cumsum([layer.thickness for layer in shape.profile.layers]):ax.axhline(depth,color='.4',ls=':',lw=.7)
-    axes[0].set_ylabel('Depth below solid surface (m)')
-    fig.suptitle(f'M{shape.mode_index}, {shape.frequency:g} Hz, phase {phase_degrees:g} degrees\nRelative single-mode displacement; spatial attenuation included',fontsize=11)
-    fig.colorbar(image,ax=list(axes),label='Relative displacement (one common scale)',fraction=.035,pad=.03)
-    fig.subplots_adjust(top=.79,bottom=.13,left=.07,right=.85,wspace=.15)
-    return fig,x,ux,uz
+
+    if not np.isfinite(wavelengths) or wavelengths <= 0:
+        raise ValueError("wavelengths must be positive and finite")
+    if isinstance(samples, (bool, np.bool_)) or int(samples) != samples or samples < 3:
+        raise ValueError("samples must be an integer >= 3")
+    wavelength = 2 * np.pi / shape.wavenumber.real
+    x = np.linspace(0, wavelengths * wavelength, int(samples))
+    ux, uz = displacement_snapshot(shape, x, phase_radians=np.deg2rad(phase_degrees))
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.7), sharey=True)
+    for ax, values, title in zip(
+        axes, (uz, ux), ("Vertical displacement uz", "Horizontal displacement ux")
+    ):
+        image = ax.pcolormesh(
+            x, shape.depth, values, shading="auto", cmap="RdBu_r", vmin=-1, vmax=1
+        )
+        ax.set(xlabel="Distance from phase origin (m)", title=title, ylim=(shape.depth[-1], 0))
+        for depth in np.cumsum([layer.thickness for layer in shape.profile.layers]):
+            ax.axhline(depth, color=".4", ls=":", lw=0.7)
+    axes[0].set_ylabel("Depth below solid surface (m)")
+    fig.suptitle(
+        f"M{shape.mode_index}, {shape.frequency:g} Hz, phase {phase_degrees:g} degrees\nRelative single-mode displacement; spatial attenuation included",
+        fontsize=11,
+    )
+    fig.colorbar(
+        image,
+        ax=list(axes),
+        label="Relative displacement (one common scale)",
+        fraction=0.035,
+        pad=0.03,
+    )
+    fig.subplots_adjust(top=0.79, bottom=0.13, left=0.07, right=0.85, wspace=0.15)
+    return fig, x, ux, uz
 
 
-def plot_continuum_comparison(modal,reference,sensor='uz',gauge_length=None):
+def plot_continuum_comparison(modal, reference, sensor="uz", gauge_length=None):
     """Compare P-SV mesh results with accepted continuum roots.
     
     Parameters
@@ -239,45 +310,87 @@ def plot_continuum_comparison(modal,reference,sensor='uz',gauge_length=None):
     """
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
-    if modal.profile!=reference.profile or not np.array_equal(modal.frequency,reference.frequency):
-        raise ValueError('Comparison requires the same model and frequency rows')
-    if modal.velocity.shape!=reference.velocity.shape:raise ValueError('Mode arrays must have the same shape')
-    tracking=(modal.diagnostics or {}).get('branch_tracking')
-    nm=min(24, tracking['branch_count']) if tracking else modal.velocity.shape[1]
-    rows=int(np.ceil((nm+2)/6))
-    fig,axes=plt.subplots(1,2,figsize=(12,4.3+.3*rows))
+
+    if modal.profile != reference.profile or not np.array_equal(
+        modal.frequency, reference.frequency
+    ):
+        raise ValueError("Comparison requires the same model and frequency rows")
+    if modal.velocity.shape != reference.velocity.shape:
+        raise ValueError("Mode arrays must have the same shape")
+    tracking = (modal.diagnostics or {}).get("branch_tracking")
+    nm = min(24, tracking["branch_count"]) if tracking else modal.velocity.shape[1]
+    rows = int(np.ceil((nm + 2) / 6))
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.3 + 0.3 * rows))
     if tracking:
-        ii,jj=np.where(tracking['branch_id']>=0)
-        ids=tracking['branch_id'][ii,jj]
-    for j,x,v,a,name in _lines(modal):
-        for ax,base,checked in zip(axes,(v,a),(reference.velocity,reference.attenuation)):
-            ax.plot(x,base,color=_mode_colour(j),lw=1.2,label=name if j<nm else '_extra')
+        ii, jj = np.where(tracking["branch_id"] >= 0)
+        ids = tracking["branch_id"][ii, jj]
+    for j, x, v, a, name in _lines(modal):
+        for ax, base, checked in zip(axes, (v, a), (reference.velocity, reference.attenuation)):
+            ax.plot(x, base, color=_mode_colour(j), lw=1.2, label=name if j < nm else "_extra")
             if tracking:
-                sel=ids==j
-                ax.plot(reference.frequency[ii[sel]],checked[ii[sel],jj[sel]],'.',color=_mode_colour(j),ms=4)
+                sel = ids == j
+                ax.plot(
+                    reference.frequency[ii[sel]],
+                    checked[ii[sel], jj[sel]],
+                    ".",
+                    color=_mode_colour(j),
+                    ms=4,
+                )
             else:
-                ax.plot(reference.frequency,checked[:,j],'.',color=_mode_colour(j),ms=4)
+                ax.plot(reference.frequency, checked[:, j], ".", color=_mode_colour(j), ms=4)
     if sensor in modal.amplitude:
-        _,rank=modal.predominant(sensor,gauge_length)
-        valid=np.isfinite(rank);selected=np.flatnonzero(valid);columns=rank[valid].astype(int)
-        for ax,values in zip(axes,(reference.velocity,reference.attenuation)):
-            line=np.full(len(reference.frequency),np.nan);line[valid]=values[selected,columns]
-            ax.plot(reference.frequency,line,'o' if tracking else 'o--',ms=4,color='black',markerfacecolor='white',label='SRipple predominant selection')
-    axes[0].set(ylabel='Phase speed (m/s)',title='Phase velocity: same damped profile and water')
-    axes[1].set(ylabel='Attenuation (Np/m)',title='Attenuation: same damped profile and water')
-    for ax in axes:ax.set_xlabel('Frequency (Hz)');ax.grid(alpha=.2)
-    handles,labels=axes[0].get_legend_handles_labels()
-    handles.append(Line2D([],[],color='.3',marker='.',ls='None',label='Continuum roots'))
-    labels.append('Continuum roots')
-    fig.legend(handles,labels,loc='lower center',ncol=6,fontsize=8,
-        title='Coloured lines: SRipple; dots: continuum boundary matching',title_fontsize=9)
-    requested=np.isfinite(reference.seed_wavenumber)
-    fig.suptitle(f'Local continuum verification: {int(reference.accepted.sum())}/{int(requested.sum())} roots accepted\nSeeds from SRipple; no independent completeness or predominant-amplitude check',fontsize=11)
-    fig.tight_layout(rect=(0,(.3*rows+.4)/fig.get_figheight(),1,.92));return fig
+        _, rank = modal.predominant(sensor, gauge_length)
+        valid = np.isfinite(rank)
+        selected = np.flatnonzero(valid)
+        columns = rank[valid].astype(int)
+        for ax, values in zip(axes, (reference.velocity, reference.attenuation)):
+            line = np.full(len(reference.frequency), np.nan)
+            line[valid] = values[selected, columns]
+            ax.plot(
+                reference.frequency,
+                line,
+                "o" if tracking else "o--",
+                ms=4,
+                color="black",
+                markerfacecolor="white",
+                label="SRipple predominant selection",
+            )
+    axes[0].set(ylabel="Phase speed (m/s)", title="Phase velocity: same damped profile and water")
+    axes[1].set(ylabel="Attenuation (Np/m)", title="Attenuation: same damped profile and water")
+    for ax in axes:
+        ax.set_xlabel("Frequency (Hz)")
+        ax.grid(alpha=0.2)
+    handles, labels = axes[0].get_legend_handles_labels()
+    handles.append(Line2D([], [], color=".3", marker=".", ls="None", label="Continuum roots"))
+    labels.append("Continuum roots")
+    fig.legend(
+        handles,
+        labels,
+        loc="lower center",
+        ncol=6,
+        fontsize=8,
+        title="Coloured lines: SRipple; dots: continuum boundary matching",
+        title_fontsize=9,
+    )
+    requested = np.isfinite(reference.seed_wavenumber)
+    fig.suptitle(
+        f"Local continuum verification: {int(reference.accepted.sum())}/{int(requested.sum())} roots accepted\nSeeds from SRipple; no independent completeness or predominant-amplitude check",
+        fontsize=11,
+    )
+    fig.tight_layout(rect=(0, (0.3 * rows + 0.4) / fig.get_figheight(), 1, 0.92))
+    return fig
 
 
-def plot_love_modes(result,*,frequency_limits=None,velocity_limits=None,attenuation_limits=None,
-                    frequency_scale='linear',attenuation_scale='linear',velocity_scale='linear'):
+def plot_love_modes(
+    result,
+    *,
+    frequency_limits=None,
+    velocity_limits=None,
+    attenuation_limits=None,
+    frequency_scale="linear",
+    attenuation_scale="linear",
+    velocity_scale="linear",
+):
     """Plot Love speed, attenuation and relative transverse coefficients.
     
     Parameters
@@ -321,59 +434,121 @@ def plot_love_modes(result,*,frequency_limits=None,velocity_limits=None,attenuat
     import matplotlib.pyplot as plt
 
     from .love import LoveModeResult
-    if not isinstance(result,LoveModeResult):raise TypeError('Supply a LoveModeResult')
-    if not result.diagnostics.get('accuracy',{}).get('converged',False):
-        raise ValueError('Love results did not pass all requested checks; inspect messages before plotting')
-    if frequency_scale not in ('linear','log') or attenuation_scale not in ('linear','log') or velocity_scale not in ('linear','log'):
-        raise ValueError('Scales must be linear or log')
-    f,index=np.unique(result.frequency,return_index=True);v=result.velocity[index];a=result.attenuation[index]
-    amplitude=result.amplitude['ut'][index]
-    count=v.shape[1];legend_rows=max(1,int(np.ceil((count+1)/6)));height=4.+.2*(legend_rows-1)
-    fig,axes=plt.subplots(1,3,figsize=(13,height))
+
+    if not isinstance(result, LoveModeResult):
+        raise TypeError("Supply a LoveModeResult")
+    if not result.diagnostics.get("accuracy", {}).get("converged", False):
+        raise ValueError(
+            "Love results did not pass all requested checks; inspect messages before plotting"
+        )
+    if (
+        frequency_scale not in ("linear", "log")
+        or attenuation_scale not in ("linear", "log")
+        or velocity_scale not in ("linear", "log")
+    ):
+        raise ValueError("Scales must be linear or log")
+    f, index = np.unique(result.frequency, return_index=True)
+    v = result.velocity[index]
+    a = result.attenuation[index]
+    amplitude = result.amplitude["ut"][index]
+    count = v.shape[1]
+    legend_rows = max(1, int(np.ceil((count + 1) / 6)))
+    height = 4.0 + 0.2 * (legend_rows - 1)
+    fig, axes = plt.subplots(1, 3, figsize=(13, height))
     for j in range(count):
-        if not np.isfinite(v[:,j]).any():continue
-        color=_mode_colour(j)
-        axes[0].plot(f,v[:,j],'o-',ms=2.5,color=color,lw=1.3,label='L'+str(j))
-        axes[1].plot(f,a[:,j],'o-',ms=2.5,color=color,lw=1.3)
-    status=getattr(result,'branch_status',None)
+        if not np.isfinite(v[:, j]).any():
+            continue
+        color = _mode_colour(j)
+        axes[0].plot(f, v[:, j], "o-", ms=2.5, color=color, lw=1.3, label="L" + str(j))
+        axes[1].plot(f, a[:, j], "o-", ms=2.5, color=color, lw=1.3)
+    status = getattr(result, "branch_status", None)
     if status is not None:
-        ambiguous=np.asarray(status)[index].astype(str)=='unranked'
+        ambiguous = np.asarray(status)[index].astype(str) == "unranked"
         if ambiguous.any():
-            fi,ji=np.nonzero(ambiguous)
-            axes[0].plot(f[fi],v[fi,ji],'kx',ms=7,mew=1.3,ls='none',label='Rank ambiguous (unranked)')
-            axes[1].plot(f[fi],a[fi,ji],'kx',ms=7,mew=1.3,ls='none')
-    pred,rank=result.predominant();pred=pred[index];rank=rank[index]
-    chosen=np.full(len(f),np.nan);ok=np.isfinite(rank)
-    chosen[ok]=a[np.flatnonzero(ok),rank[ok].astype(int)]
-    for ax,y in zip(axes[:2],(pred,chosen)):
-        ax.plot(f,y,'ko--',ms=3,lw=.8,label='Largest Love coefficient')
-        ax.set(xlabel='Frequency (Hz)',xscale=frequency_scale);ax.grid(alpha=.2)
-        if frequency_limits is not None:ax.set_xlim(frequency_limits)
-    axes[0].set(ylabel='Phase speed (m/s)',title='Love-wave phase velocity',yscale=velocity_scale)
-    axes[1].set(ylabel='Attenuation (Np/m)',title='Attenuation of the same Love modes',yscale=attenuation_scale)
-    if velocity_limits is not None:axes[0].set_ylim(velocity_limits)
-    if attenuation_limits is not None:axes[1].set_ylim(attenuation_limits)
+            fi, ji = np.nonzero(ambiguous)
+            axes[0].plot(
+                f[fi], v[fi, ji], "kx", ms=7, mew=1.3, ls="none", label="Rank ambiguous (unranked)"
+            )
+            axes[1].plot(f[fi], a[fi, ji], "kx", ms=7, mew=1.3, ls="none")
+    pred, rank = result.predominant()
+    pred = pred[index]
+    rank = rank[index]
+    chosen = np.full(len(f), np.nan)
+    ok = np.isfinite(rank)
+    chosen[ok] = a[np.flatnonzero(ok), rank[ok].astype(int)]
+    for ax, y in zip(axes[:2], (pred, chosen)):
+        ax.plot(f, y, "ko--", ms=3, lw=0.8, label="Largest Love coefficient")
+        ax.set(xlabel="Frequency (Hz)", xscale=frequency_scale)
+        ax.grid(alpha=0.2)
+        if frequency_limits is not None:
+            ax.set_xlim(frequency_limits)
+    axes[0].set(ylabel="Phase speed (m/s)", title="Love-wave phase velocity", yscale=velocity_scale)
+    axes[1].set(
+        ylabel="Attenuation (Np/m)",
+        title="Attenuation of the same Love modes",
+        yscale=attenuation_scale,
+    )
+    if velocity_limits is not None:
+        axes[0].set_ylim(velocity_limits)
+    if attenuation_limits is not None:
+        axes[1].set_ylim(attenuation_limits)
     if count and np.isfinite(v).any():
-        maximum=np.nanmax(np.where(np.isfinite(amplitude),amplitude,0.),axis=1,keepdims=True)
-        relative=np.divide(amplitude,maximum,out=np.zeros_like(amplitude),where=maximum>0)
-        if len(f)==1:
-            axes[2].barh(np.arange(count),relative[0],color=[_mode_colour(j) for j in range(count)])
-            axes[2].set(xlabel='Fraction of largest Love coefficient',ylabel='Local elastic Love rank',title=f'Love coefficients at {f[0]:g} Hz',yticks=np.arange(count))
+        maximum = np.nanmax(np.where(np.isfinite(amplitude), amplitude, 0.0), axis=1, keepdims=True)
+        relative = np.divide(amplitude, maximum, out=np.zeros_like(amplitude), where=maximum > 0)
+        if len(f) == 1:
+            axes[2].barh(
+                np.arange(count), relative[0], color=[_mode_colour(j) for j in range(count)]
+            )
+            axes[2].set(
+                xlabel="Fraction of largest Love coefficient",
+                ylabel="Local elastic Love rank",
+                title=f"Love coefficients at {f[0]:g} Hz",
+                yticks=np.arange(count),
+            )
         else:
-            if frequency_scale=='log':
-                mid=np.sqrt(f[:-1]*f[1:]);edges=np.r_[f[0]**2/mid[0],mid,f[-1]**2/mid[-1]]
+            if frequency_scale == "log":
+                mid = np.sqrt(f[:-1] * f[1:])
+                edges = np.r_[f[0] ** 2 / mid[0], mid, f[-1] ** 2 / mid[-1]]
             else:
-                mid=(f[:-1]+f[1:])/2;edges=np.r_[f[0]-(mid[0]-f[0]),mid,f[-1]+(f[-1]-mid[-1])]
-            image=axes[2].pcolormesh(edges,np.arange(count+1)-.5,relative.T,cmap='viridis',vmin=0,vmax=1,shading='flat')
-            axes[2].set(xlabel='Frequency (Hz)',ylabel='Local elastic Love rank',title='Relative Love modal coefficient',xscale=frequency_scale,yticks=np.arange(0,count,max(1,int(np.ceil(count/10)))))
-            if frequency_limits is not None:axes[2].set_xlim(frequency_limits)
-            fig.colorbar(image,ax=axes[2],label='Fraction of largest Love coefficient')
+                mid = (f[:-1] + f[1:]) / 2
+                edges = np.r_[f[0] - (mid[0] - f[0]), mid, f[-1] + (f[-1] - mid[-1])]
+            image = axes[2].pcolormesh(
+                edges,
+                np.arange(count + 1) - 0.5,
+                relative.T,
+                cmap="viridis",
+                vmin=0,
+                vmax=1,
+                shading="flat",
+            )
+            axes[2].set(
+                xlabel="Frequency (Hz)",
+                ylabel="Local elastic Love rank",
+                title="Relative Love modal coefficient",
+                xscale=frequency_scale,
+                yticks=np.arange(0, count, max(1, int(np.ceil(count / 10)))),
+            )
+            if frequency_limits is not None:
+                axes[2].set_xlim(frequency_limits)
+            fig.colorbar(image, ax=axes[2], label="Fraction of largest Love coefficient")
     else:
-        for ax in axes:ax.text(.5,.5,'No trapped Love modes accepted in this model / band',ha='center',va='center',transform=ax.transAxes,fontsize=9)
-    handles,labels=axes[0].get_legend_handles_labels()
-    fig.legend(handles,labels,loc='lower center',ncol=min(6,len(handles)),fontsize=8)
-    fig.suptitle('SH/Love roots checked; coefficient ranking describes Love contributions only',fontsize=10)
-    fig.tight_layout(rect=(0,(.2*legend_rows+.1)/height,1,.94));return fig
+        for ax in axes:
+            ax.text(
+                0.5,
+                0.5,
+                "No trapped Love modes accepted in this model / band",
+                ha="center",
+                va="center",
+                transform=ax.transAxes,
+                fontsize=9,
+            )
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=min(6, len(handles)), fontsize=8)
+    fig.suptitle(
+        "SH/Love roots checked; coefficient ranking describes Love contributions only", fontsize=10
+    )
+    fig.tight_layout(rect=(0, (0.2 * legend_rows + 0.1) / height, 1, 0.94))
+    return fig
 
 
 def plot_love_shapes(shapes):
@@ -396,22 +571,32 @@ def plot_love_shapes(shapes):
     import matplotlib.pyplot as plt
 
     from .love import LoveModeShape
-    shapes=list(shapes)
-    if not shapes or not all(isinstance(s,LoveModeShape) for s in shapes):raise ValueError('Supply LoveModeShape objects')
-    fig,axes=plt.subplots(1,2,figsize=(8,4),sharey=True)
+
+    shapes = list(shapes)
+    if not shapes or not all(isinstance(s, LoveModeShape) for s in shapes):
+        raise ValueError("Supply LoveModeShape objects")
+    fig, axes = plt.subplots(1, 2, figsize=(8, 4), sharey=True)
     for shape in shapes:
-        color=_mode_colour(shape.mode_index);label=f'L{shape.mode_index}, {shape.frequency_hz:g} Hz'
-        axes[0].plot(abs(shape.ut),shape.depth,color=color,label=label)
-        axes[1].plot(shape.ut.real,shape.depth,color=color,label=label)
-    axes[0].set(xlabel='Relative transverse magnitude',ylabel='Depth below solid surface (m)',title='Love-mode magnitude')
-    axes[1].set(xlabel='Relative transverse displacement',title='Phase-aligned real displacement')
+        color = _mode_colour(shape.mode_index)
+        label = f"L{shape.mode_index}, {shape.frequency_hz:g} Hz"
+        axes[0].plot(abs(shape.ut), shape.depth, color=color, label=label)
+        axes[1].plot(shape.ut.real, shape.depth, color=color, label=label)
+    axes[0].set(
+        xlabel="Relative transverse magnitude",
+        ylabel="Depth below solid surface (m)",
+        title="Love-mode magnitude",
+    )
+    axes[1].set(xlabel="Relative transverse displacement", title="Phase-aligned real displacement")
     for ax in axes:
         if not ax.yaxis_inverted():
             ax.invert_yaxis()
-        ax.grid(alpha=.2)
+        ax.grid(alpha=0.2)
         ax.legend(fontsize=8)
-    fig.suptitle('Each mode normalized over the plotted depth; water has no SH displacement',fontsize=10)
-    fig.tight_layout();return fig
+    fig.suptitle(
+        "Each mode normalized over the plotted depth; water has no SH displacement", fontsize=10
+    )
+    fig.tight_layout()
+    return fig
 
 
-__all__ += ['plot_love_modes','plot_love_shapes']
+__all__ += ["plot_love_modes", "plot_love_shapes"]

@@ -199,8 +199,8 @@ def sh_surface_green(profile, wavenumbers, omega, *, damping=0.0):
         Default: 0.0.
         Nonnegative dimensionless fallback D for materials without explicit
         dp/ds. Per-material P/S ratios override it. Modal solvers default to 0;
-        synthesis requires explicit positive loss in every solid or a positive
-        scalar for solids without ratios.
+        synthesis requires explicit ratios or a scalar for unspecified solids.
+        Use zero for elastic material.
 
     Returns
     -------
@@ -215,7 +215,7 @@ def sh_surface_green(profile, wavenumbers, omega, *, damping=0.0):
     existing P-SV Green functions. Water is ignored only by this SH component.
     This function alone is not a 3-D point-force Green response.
     """
-    if not np.isfinite(omega) or omega <= 0 or not np.isfinite(damping) or not 0 <= damping < .5:
+    if not np.isfinite(omega) or omega <= 0 or not np.isfinite(damping) or not 0 <= damping < 0.5:
         raise ValueError("omega must be positive; damping must be a finite ratio in [0, 0.5)")
     k = np.asarray(wavenumbers)
     if not np.isfinite(k).all():
@@ -369,29 +369,10 @@ def _elastic_roots(profile, w, options, step_factor=1.0):
     }
 
 
-def _residual(profile, k, w, damping, fraction=1.0):
-    mu = _material(profile.halfspace, damping, fraction)
-    q = _q([k], w, mu, profile.halfspace.density)[0]
-    return matching.Boundary(profile, w, damping, fraction, q).mode()[1]
-
-
 def _continue_roots(profile, seeds, w, damping, options, step_factor=1.0):
     try:
         return matching.continue_modes(profile, w, damping, seeds, options, step_factor)
     except (ValueError, np.linalg.LinAlgError) as error:
-        raise LoveError(str(error)) from error
-
-
-def _coefficient(profile, k, w, damping, options):
-    mu = _material(profile.halfspace, damping, 1.0)
-    q = _q([k], w, mu, profile.halfspace.density)[0]
-    boundary = matching.Boundary(profile, w, damping, 1.0, q)
-    vector, res = boundary.mode()
-    if res > options.residual_tolerance:
-        raise LoveError("SH interface residual is too large")
-    try:
-        return matching.residue(boundary, vector, options)
-    except ValueError as error:
         raise LoveError(str(error)) from error
 
 
@@ -735,14 +716,15 @@ def _rescue_frequency(profile, frequency, damping, options, has_loss, row):
         attempts.append({"side": "both", "result": "the two directions give different root sets"})
         return None, {"applied": False, "attempts": attempts}
     used = set()
-    for j, x in enumerate(row):
+    for x in row:
         if x["status"] in _RESOLVED:
             d = abs(kb - x["tracked"]) / abs(x["tracked"])
             m = int(np.argmin(d))
             if d[m] > options.velocity_rtol or m in used:
                 attempts.append(
                     {
-                        "side": "both", "result": "recovered set disagrees with a loss-continuation root"
+                        "side": "both",
+                        "result": "recovered set disagrees with a loss-continuation root",
                     }
                 )
                 return None, {"applied": False, "attempts": attempts}
@@ -774,7 +756,9 @@ def _rescue_frequency(profile, frequency, damping, options, has_loss, row):
                 bool(pair[j] == j),
             )
         except (ValueError, LoveError, np.linalg.LinAlgError) as error:
-            attempts.append({"side": "both", "result": "recovered root failed checks: " + str(error)})
+            attempts.append(
+                {"side": "both", "result": "recovered root failed checks: " + str(error)}
+            )
             return None, {"applied": False, "attempts": attempts}
         new_row.append(item)
         recovered.append(j)
@@ -809,8 +793,8 @@ def compute_love_modes(
         Default: 0.0.
         Nonnegative dimensionless fallback D for materials without explicit
         dp/ds. Per-material P/S ratios override it. Modal solvers default to 0;
-        synthesis requires explicit positive loss in every solid or a positive
-        scalar for solids without ratios.
+        synthesis requires explicit ratios or a scalar for unspecified solids.
+        Use zero for elastic material.
     options : LoveOptions or None, optional
         Default: None.
         Root/count/refinement limits; None uses defaults and automatically
@@ -857,7 +841,7 @@ def compute_love_modes(
     f = np.atleast_1d(np.asarray(frequencies, float))
     if f.ndim != 1 or not f.size or not np.isfinite(f).all() or np.any(f <= 0):
         raise ValueError("frequencies must be positive finite values")
-    if not np.isfinite(damping) or not 0 <= damping < .5:
+    if not np.isfinite(damping) or not 0 <= damping < 0.5:
         raise ValueError("damping must be a finite ratio in [0, 0.5)")
     rows = []
     cache = {}
@@ -904,7 +888,7 @@ def compute_love_modes(
     accepted = np.zeros(shape, bool)
     messages = np.full(shape, "not present", object)
     status = np.full(shape, "not_present", object)
-    for i, (row, check) in enumerate(rows):
+    for i, (row, _check) in enumerate(rows):
         for j, x in enumerate(row):
             elastic[i, j] = x["seed"]
             ks[i, j] = x["k"]
@@ -1062,7 +1046,7 @@ def love_mode_shape(result, *, frequency_index=0, mode_index=0, max_depth=None, 
         raise ValueError("max_depth must extend below all finite layers")
     depth = list(np.linspace(0, end, int(points)))
     top = 0.0
-    for layer, shear, q, norm, fields in boundary.layers:
+    for layer, _shear, q, _norm, _fields in boundary.layers:
         n = max(12, int(np.ceil(abs(q * layer.thickness) * 8 / np.pi)))
         if n > result.options.max_phase_steps:
             raise LoveError("Love shape sampling work limit exceeded")

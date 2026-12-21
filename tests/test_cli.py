@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-from pathlib import Path, PurePosixPath
 import sys
+from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 
 import pytest
@@ -9,6 +9,7 @@ from sripple import cli
 
 
 def test_launch_in_current_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "find_spec", lambda name: object() if name == "jupyterlab" else None)
     monkeypatch.chdir(tmp_path)
     calls = []
     monkeypatch.setattr(cli.subprocess, "call", lambda cmd, cwd: calls.append((cmd, cwd)) or 0)
@@ -38,9 +39,9 @@ def test_helpful_errors(monkeypatch, tmp_path, capsys):
     fails("existing folder", "--copy-only", "--directory", str(tmp_path / "missing"))
     monkeypatch.setattr(cli, "find_spec", lambda name: None)
     fails("JupyterLab is missing")
-    monkeypatch.setattr(cli, "_source", lambda: tmp_path / "missing")
+    monkeypatch.setattr(cli, "_source", lambda example: tmp_path / "missing")
     fails("writable folder", "--copy-only")
-    monkeypatch.setattr(cli, "_source", lambda: None)
+    monkeypatch.setattr(cli, "_source", lambda example: None)
     fails("Bundled notebook missing", "--copy-only")
     assert not list(tmp_path.iterdir())
 
@@ -50,10 +51,12 @@ def test_installed_manifest(tmp_path, monkeypatch):
     class Entry(PurePosixPath):
         def locate(self):
             return tmp_path / "installed.ipynb"
-    manifest = SimpleNamespace(files=[Entry("other"), Entry("../../share/sripple/examples/synthetic_simulation.ipynb")])
+    manifest = SimpleNamespace(version=cli.__version__, files=[Entry("other"), Entry("../../share/sripple/examples/synthetic_simulation.ipynb")])
     monkeypatch.setattr(cli, "distribution", lambda name: manifest)
     assert cli._source() is None
     example = Path(tmp_path, "installed.ipynb")
     example.touch()
     assert cli._source() == example
+    manifest.version = "0.0.0"
+    assert cli._source() is None
 

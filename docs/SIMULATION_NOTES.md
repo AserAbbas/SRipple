@@ -67,7 +67,7 @@ Here $\mathbf{H}_0$ is the Struve function and $Y_0$ is the Bessel function of t
 
 ## Convergence and finite gauges
 
-The solver refines the spacing near poles, the upper integration limit and the spacing in the tail separately. Every requested component or measurement must stabilize. Each uses its own scale. The default floor is $10^{-6}$ times the largest magnitude of that measurement, which prevents division by zero at a node.
+The solver checks the integration spacing and range separately. By default it checks each requested component. Supplying `observables` replaces those checks. Only the values returned by your callback determine when the solver stops. Each uses its own scale. The default floor is $10^{-6}$ times the largest magnitude of that measurement, which prevents division by zero at a node.
 
 For a gauge of length $L$ centred at $r>L/2$, the average strain is
 
@@ -75,7 +75,25 @@ $$
 \bar{\varepsilon}_{rr}(r)=\frac{u_r(r+L/2)-u_r(r-L/2)}{L}.
 $$
 
-SRipple checks the difference during refinement. When the two endpoint motions nearly cancel, each can appear converged while their difference is still inaccurate. The tolerance measures the change under refinement. A tighter repeat provides an additional check on accuracy.
+When endpoint motions nearly cancel, each can appear converged while their difference is still inaccurate. To check both the endpoint motions and their difference, include both in the callback. For a line of receivers spaced 2 m apart, use the following example with your `profile`.
+
+```python
+import numpy as np
+import sripple as sr
+
+def measurements(data, frequency_hz):
+    return {**data, "gauge": np.diff(data["ux"]) / 2.0}
+
+response, checks = sr.synthetic_sensor_records(
+    profile, [20.0], [20.0, 22.0, 24.0], components="ux",
+    observables=measurements, return_info=True,
+)
+print(checks[0]["checked_observables"])  # ['ux', 'gauge']
+```
+
+The response still contains displacement. Calculate strain from `np.diff(response["ux"], axis=1) / 2.0`. If the callback returns only `gauge`, the convergence flags apply only to that strain. They give no assurance for an individual displacement. The tolerance measures change under refinement. Repeat with a tighter tolerance to check sensitivity.
+
+For a vertical response with `synthetic_vertical_records`, leave `v_floor` and `n_k` unset for automatic checks. Setting a positive `v_floor` fixes the upper wavenumber and disables range checks. An integer `n_k` of at least 16 sets the initial grid and disables spacing checks. A disabled check has a flag of `None`.
 
 ## Source spectrum and time records
 
@@ -89,4 +107,4 @@ The zero-frequency and Nyquist bins are zero. SRipple integrates the active posi
 
 The complex spectrum already includes source timing. After band limiting, the sampled force is normalized to the requested peak in newtons. Compare the dashed requested pulse with the pulse used in the calculation. For custom sources, retain the actual samples for reproducibility.
 
-The record repeats after its duration $T$. Hysteretic damping, finite bandwidth and source truncation can introduce motion before the expected arrival or near the end of the record. Increase $T$ and the bandwidth separately, inspect the source and check whether the arrivals remain stable. These checks also apply to [transverse sources](LOVE_AND_TRANSVERSE.md). SRipple 0.5.2 supports surface acquisition with the force directions described above.
+The record repeats after its duration $T$. Hysteretic damping, finite bandwidth and source truncation can introduce motion before the expected arrival or near the end of the record. Increase $T$ and the bandwidth separately, inspect the source and check whether the arrivals remain stable. These checks also apply to [transverse sources](LOVE_AND_TRANSVERSE.md). These examples use surface acquisition. See [sources and receivers at depth](../DEPTH.md) for the two-sided calculation.

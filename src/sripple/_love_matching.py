@@ -219,7 +219,7 @@ def polish(profile, w, damping, fraction, qh, options):
         return memo[z]
 
     z = 0j
-    for iteration in range(min(8, options.max_root_evaluations // 3)):
+    for _iteration in range(min(8, options.max_root_evaluations // 3)):
         value = evaluate(z)
         h = 1e-6
         derivative = (evaluate(z + h) - evaluate(z - h)) / (2 * h)
@@ -349,7 +349,11 @@ def continue_modes(profile, w, damping, seeds, options, step_factor=1.0):
         if accepted + retried > options.max_continuation_steps:
             raise ValueError("SH continuation work limit exceeded")
         step = min(options.continuation_step * step_factor, trial * 1.5)
-    return qs, {"accepted_steps": accepted, "retried_steps": retried, "minimum_step": float(minimum)}
+    return qs, {
+        "accepted_steps": accepted,
+        "retried_steps": retried,
+        "minimum_step": float(minimum),
+    }
 
 
 @lru_cache(maxsize=4)
@@ -368,7 +372,7 @@ def residue(boundary, vector, options):
     analytic = 0j
     numeric = 0j
     terms = []
-    for j, (layer, mu, q, norm, ends) in enumerate(boundary.layers):
+    for j, (layer, mu, q, norm, _ends) in enumerate(boundary.layers):
         a, b = vector[2 * j : 2 * j + 2] / norm
         x = q * layer.thickness
         h = layer.thickness

@@ -17,7 +17,7 @@ from sripple.notebook import session as guide
 from sripple.notebook import simulation as sim
 
 
-@pytest.mark.parametrize("name",["synthetic_simulation"])
+@pytest.mark.parametrize("name",["synthetic_simulation", "wavefield_decomposition"])
 def test_editable_settings_and_notebook_credit(name):
     book=json.loads((EXAMPLES/(name+".ipynb")).read_text(encoding="utf-8"))
     first="".join(book["cells"][0]["source"])

@@ -1,4 +1,7 @@
-site_name: SRipple
+site_name: SRipple 0.6.0
+plugins:
+  - search
+  - offline
 site_description: Simulate seismic wave propagation on land and at the seabed.
 site_author: Aser Abbas
 repo_url: https://github.com/AserAbbas/SRipple
@@ -7,6 +10,7 @@ docs_dir: guide
 use_directory_urls: false
 theme:
   name: material
+  font: false
   logo: docs/brand/sripple-icon.svg
   favicon: docs/brand/sripple-icon.svg
   palette:
@@ -36,7 +40,10 @@ nav:
       - Set up a model: docs/index.md
       - Notebook controls: docs/NOTEBOOK_FUNCTIONS.md
       - Export waveforms: WAVEFORM_EXPORT.md
-  - Waveform comparisons: verification/WAVEFORMS.md
+  - Source and receiver depths: DEPTH.md
+  - Depth verification: verification/DEPTH_CHECKS.md
+  - Wavefield Decomposition: docs/DECOMPOSITION.md
+  - Development history: CHANGELOG.md
   - Wave propagation:
       - Source and receiver conventions: docs/SIMULATION_NOTES.md
       - Material damping: DAMPING_MODELS.md

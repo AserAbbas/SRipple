@@ -95,7 +95,7 @@ def test_diagnostic_locations_and_duplicates(components):
     a, b = [i["convergence_drivers"] for i in info]
     assert a == b and a is not b
     assert set(a) == {"pole_spacing","tail_range","tail_spacing"}
-    for stage, steps in a.items():
+    for _stage, steps in a.items():
         for d in steps:
             assert d["offset_m"] == r[d["index"]]
             assert d["observable"] in components

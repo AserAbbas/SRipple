@@ -7,8 +7,7 @@ are removed and added back. Pressure uses the exact water stiffness and a
 regularized 1/k tail with its Struve/Bessel transform. Temporal derivatives
 and source weighting are applied after these mechanical Green responses.
 
-The source and receivers are at the seabed/free surface. This is not an
-arbitrary-depth or arbitrary-force-direction source implementation.
+Zero depth is the top of the solid. Nonzero depths use depth.py.
 """
 
 from __future__ import annotations
@@ -21,7 +20,7 @@ from scipy.special import j0, j1, k0, k1, struve, y0
 
 from . import _waveform_checks as checks_wave
 from . import exact as ex
-from .control import checkpoint, controlled
+from .control import _solve_frequency, checkpoint, controlled
 from .profile import complex_speeds
 
 
@@ -62,6 +61,17 @@ def _impedance(profile, k, w, damping):
                 critical = w / np.real(v)
                 near = abs(k - critical) <= 1e-10 * critical
                 k[near] = critical * (1 + 1e-9)
+    if profile.layers:
+        # The round-trip reflection beyond 60 decay lengths is negligible.
+        top = profile.layers[0]
+        vp, vs = complex_speeds(top, damping)
+        deep = (k * top.thickness > 61) & (k > 16 * max(abs(w / vp), abs(w / vs)))
+        if np.any(deep):
+            result = np.empty((len(k), 2, 2), complex)
+            result[deep] = _halfspace_impedance(top, k[deep], w, damping)
+            if not np.all(deep):
+                result[~deep] = _impedance(profile, k[~deep], w, damping)
+            return result
     # Jiang et al. (2025), Eq. 5: outgoing half-space impedance T U^-1.
     # Here the closed form avoids cancellation at large horizontal k.
     Z = _halfspace_impedance(profile.halfspace, k, w, damping)
@@ -74,9 +84,12 @@ def _impedance(profile, k, w, damping):
         # the following update is the one in exact.seabed_impedance written
         # as a correction to the local impedance. See METHODS.md for the
         # relation to the propagator recursion in Jiang et al. (2025), Eq. 7.
-        R = -np.linalg.solve(Tu - Z @ Uu, (local - Z) @ Ud)
         decay = np.column_stack((np.exp(-p * layer.thickness), np.exp(-s * layer.thickness)))
-        Rt = decay[:, :, None] * R * decay[:, None, :]
+        change = ex._layer_coordinates(
+            k, w, vp, vs, layer.density, layer.thickness, Ed, Eu, p, s, decay
+        )
+        R = -np.linalg.solve(Tu - Z @ Uu, (local - Z) @ Ud)
+        Rt = ex._round_trip(R, decay, change)
         Y = Ud + Uu @ Rt
         correction = (Tu - local @ Uu) @ Rt
         Z = local + np.swapaxes(
@@ -360,13 +373,6 @@ class _Trapezoid:
     def value(self):
         return self.h * (0.5 * self.first + self.interior + 0.5 * self.last)
 
-    def double_range(self):
-        self.interior += self.last + self.kernel.sum(
-            self.a + (self.n + np.arange(1, self.n)) * self.h
-        )
-        self.last = self.kernel.sum(np.array([self.a + 2 * self.n * self.h]))
-        self.n *= 2
-
     def halve_step(self):
         self.interior += self.kernel.sum(self.a + (np.arange(self.n) + 0.5) * self.h)
         self.n *= 2
@@ -434,7 +440,10 @@ class _Tail:
 
 
 def _observe(values, components, frequency, observables):
-    data = {c: values[i] for i, c in enumerate(components)}
+    # Isolate in-place transforms from the spectrum returned to the caller.
+    data = {
+        c: values[i] if observables is None else values[i].copy() for i, c in enumerate(components)
+    }
     mapped = data if observables is None else observables(data, frequency)
     if not isinstance(mapped, dict) or not mapped:
         raise ValueError("observables must return a nonempty dictionary")
@@ -443,7 +452,10 @@ def _observe(values, components, frequency, observables):
         a = np.asarray(value, complex)
         if a.ndim != 1 or not a.size or not np.isfinite(a).all():
             raise ValueError("Every observable must be a nonempty finite 1D array")
-        checked[str(key)] = a
+        if str(key) in checked:
+            raise ValueError("Observable names must remain distinct when converted to strings")
+        # A callback may reuse the same output buffer at the next refinement.
+        checked[str(key)] = a if observables is None else a.copy()
     return checked
 
 
@@ -473,6 +485,171 @@ def _changes(new, old, history, stage, offsets, receiver_floor=1e-6):
     return out
 
 
+def _surface_offsets(source_direction, r, depth_run):
+    """Use positive surface radii while preserving the sign of an inline force."""
+    side = None
+    if not depth_run:
+        if source_direction == "radial":
+            if np.any(r == 0):
+                raise ValueError(
+                    "Radial source offsets must be nonzero. Move receivers away from the force."
+                )
+            side = np.sign(r)
+            r = np.abs(r)
+        if r.ndim != 1 or not len(r) or not np.isfinite(r).all() or np.any(r <= 0):
+            raise ValueError("offsets must be positive and finite")
+    return r, side
+
+
+def _sensor_limits(profile, damping, receiver_floor, rtol, max_refine, max_samples):
+    """Validate damping and positive integration limits."""
+    damping = checks_wave.synthesis_damping(profile, damping)
+    receiver_floor = checks_wave.receiver_floor(receiver_floor)
+    checks_wave.check_rtol(rtol)
+    checks_wave.integer_limit(max_refine, "max_refine", 1)
+    checks_wave.integer_limit(max_samples, "max_samples", 32)
+    return damping, receiver_floor
+
+
+def _check_sensor_request(source_direction, components, profile, integration, observables):
+    """Check component compatibility before either solver is started."""
+    allowed = ("uz", "ux", "exx", "p") if source_direction != "transverse" else ("ut",)
+    if not components or any(c not in allowed for c in components):
+        raise ValueError(
+            "Source " + source_direction + " supports components " + ", ".join(allowed)
+        )
+    if "p" in components and profile.water is None:
+        raise ValueError("Pressure receivers require a water layer")
+    if integration not in ("auto", "split", "contour"):
+        raise ValueError("integration must be auto, split or contour")
+    if observables is not None and not callable(observables):
+        raise TypeError("observables must be callable or None")
+
+
+def _surface_quadrature(frequency, profile, damping, source_direction, r, components, max_samples):
+    """Construct separate grids for the pole region and decaying tail."""
+    w = 2 * np.pi * frequency
+    resolved = profile.at_frequency(frequency, damping)
+    kernel = {"vertical": _Kernel, "radial": _RadialKernel, "transverse": _TransverseKernel}[
+        source_direction
+    ](resolved, w, r, components, damping)
+    minimum_speed = min(
+        resolved.vs_min,
+        resolved.water.sound_speed if resolved.water is not None else resolved.vs_min,
+    )
+    kmax = 6 * w / minimum_speed
+    oscillation_step = 2 * np.pi / r.max() / 40
+    dk = min(oscillation_step, (w / minimum_speed) * resolved.min_damping(damping) / 10)
+    if not np.isfinite(kmax) or not np.isfinite(dk) or dk <= 0 or kmax <= 0:
+        raise ValueError("Frequency/geometry exceeds floating-point integration range")
+    na = max(16, int(np.ceil(kmax / dk)))
+    if na >= max_samples:
+        raise SyntheticConvergenceError("Initial pole grid exceeds max_samples")
+    A = _Trapezoid(kernel, 0.0, kmax / na, na)
+    B = _Tail(kernel, kmax, max(2 * kmax, 4 / r.min()), oscillation_step, max_samples - na)
+    return kernel, kmax, A, B
+
+
+def _vertical_response(
+    profile, frequency, r, damping, rtol, max_refine, max_samples, receiver_floor, strict
+):
+    """Verify both convergence checks for the default surface integrator."""
+    # Preserve the established default path and its numerical results exactly.
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        data, info = _solve_frequency(
+            ex.synthetic_vertical_records,
+            profile,
+            [frequency],
+            r,
+            damping=damping,
+            rtol=rtol,
+            max_refine=max_refine,
+            return_info=True,
+            max_samples=max_samples,
+            receiver_floor=receiver_floor,
+        )
+    record = dict(info[0])
+    record["components"] = ["uz"]
+    record.update(checks_wave.convergence_scope(None, ["uz"]))
+    record.setdefault("method", "existing vertical integrator")
+    if strict and (not record["range_converged"] or not record["step_converged"] or caught):
+        raise SyntheticConvergenceError(
+            f"Vertical response not verified at {frequency:g} Hz", record
+        )
+    # catch_warnings above also intercepts warnings from nested integrations.
+    # Preserve category and message when the caller opts into partial results.
+    if not strict:
+        for issue in caught:
+            warnings.warn(issue.message, stacklevel=3)
+        if not caught and not (record["range_converged"] and record["step_converged"]):
+            warnings.warn(
+                f"Vertical response not verified at {frequency:g} Hz",
+                RuntimeWarning,
+                stacklevel=3,
+            )
+    return data, record
+
+
+def _sensor_coordinates(frequencies, offsets, source_direction):
+    """Validate frequency sampling and source direction before depth dispatch."""
+    f = np.atleast_1d(checks_wave.real_coordinates(frequencies, "frequencies"))
+    r = np.atleast_1d(checks_wave.real_coordinates(offsets, "offsets"))
+    if f.ndim != 1 or not len(f) or not np.isfinite(f).all() or np.any(f <= 0):
+        raise ValueError("frequencies must be positive and finite")
+    if not isinstance(source_direction, str) or source_direction not in (
+        "vertical",
+        "radial",
+        "transverse",
+        "monopole",
+    ):
+        raise ValueError(
+            "source_direction must be vertical, radial (+x), transverse (+y), or water monopole"
+        )
+    return f, r
+
+
+def _surface_contour(profile, frequency, r, damping, max_samples):
+    """Estimate work after resolving frequency-dependent material properties."""
+    loss = profile.min_damping(damping)
+    w = 2 * np.pi * frequency
+    return ex._prefer_contour(profile, w, r.min(), loss, max_samples, r.max())
+
+
+def _vertical_grid(source_direction, components, observables, integration, frequency, r, profile):
+    """Use the specialized vertical grid for ordinary surface geometry."""
+    return (
+        source_direction == "vertical"
+        and components == ("uz",)
+        and observables is None
+        and integration == "auto"
+        and 4 / r.min() <= 60 * (2 * np.pi * frequency / profile.vs_min)
+    )
+
+
+def _store_frequency(result, data, index):
+    """Copy a single-frequency solve into the user-requested order."""
+    for component, values in result.items():
+        values[index] = data[component][0]
+
+
+def _requested_geometry(profile, offsets, source_depth_m, receiver_depth_m, direction, components):
+    """Return validated buried geometry or None for surface positions."""
+    if (
+        type(source_depth_m) in (int, float)
+        and type(receiver_depth_m) in (int, float)
+        and source_depth_m == receiver_depth_m == 0
+        and direction != "monopole"
+    ):
+        return None
+    from .depth import positions
+
+    signed, zs, z = positions(
+        profile, offsets, source_depth_m, receiver_depth_m, direction, components
+    )
+    return (signed, zs, z) if zs != 0 or np.any(z != 0) else None
+
+
 @controlled
 def synthetic_sensor_records(
     profile,
@@ -482,6 +659,8 @@ def synthetic_sensor_records(
     components=("uz",),
     damping=None,
     source_direction="vertical",
+    source_depth_m=0.0,
+    receiver_depth_m=0.0,
     rtol=1e-4,
     max_refine=10,
     max_samples=2000000,
@@ -492,7 +671,7 @@ def synthetic_sensor_records(
     integration="auto",
     receiver_floor=1e-6,
 ):
-    """Calculate mechanical responses to a seabed/free-surface point force.
+    """Calculate frequency responses at surface, buried or submerged instruments.
 
     Parameters
     ----------
@@ -503,23 +682,29 @@ def synthetic_sensor_records(
         Positive finite frequencies f in Hz. Omega=2*pi*f is angular frequency
         in rad/s. Input order and repeated frequencies are preserved.
     offsets : array_like, shape (nr,)
-        For radial forces use signed x offsets (m). Otherwise use positive distances. Zero is
-        singular.
+        Horizontal distances in m (signed x for a radial force). Zero is allowed
+        at a different depth. On the axis the radial reading uses the +x limit.
+    source_depth_m, receiver_depth_m : metres
+        One source depth and a common receiver depth or one per offset.
+        Positive downward from the ground/seabed. Negative in open water.
+        For suspended receivers use components=("p",). See DEPTH.md.
     components : str or sequence of str, optional
         Default: ('uz',).
         Vertical or radial force: uz/ux (vertical/outward-radial displacement, m/N), exx
         (inline strain, 1/N), p (water pressure, Pa/N). Transverse source: ut
         only (+y displacement, m/N).
     damping : float, optional
-        Default: None. Provide a positive value if any solid lacks ratios.
+        Default: None. Provide a value if any solid lacks ratios.
         Nonnegative dimensionless fallback D for materials without explicit
         dp/ds. Per-material P/S ratios override it. Modal solvers default to 0;
-        synthesis requires explicit positive loss in every solid or a positive
-        scalar for solids without ratios.
-    source_direction : {'vertical', 'radial', 'transverse'}, optional
+        synthesis requires explicit ratios or a scalar for unspecified solids.
+        Use zero for elastic material.
+    source_direction : {'vertical', 'radial', 'transverse', 'monopole'}, optional
         Default: 'vertical'.
         Radial means fixed +x along the array. Transverse is a horizontal +y force with receivers on the x line. The
         full transverse response includes SH and P-SV angular projections.
+        In water, vertical and radial forces are acoustic dipoles in N.
+        A water monopole is normalized by volume flow (m^3/s) instead of N.
     receiver_floor : float, optional
         Minimum denominator as a fraction of the largest response for each
         observable. Default 1e-6. Larger values relax checks at weak receivers.
@@ -537,28 +722,37 @@ def synthetic_sensor_records(
     observables : callable or None, optional
         Default: None.
         Optional observables(component_arrays, frequency_hz) returning a dict of
-        derived arrays. These receive convergence tests, useful for
-        cancellation-sensitive finite gauges.
+        derived arrays. Only callback outputs receive convergence tests
+        when supplied. To check the returned fields too, include them in
+        the mapping, e.g. return {**data, "gauge": np.diff(data["ux"])/2}
+        for receivers spaced 2 m apart. This is useful for
+        cancellation-sensitive finite gauges. The callback receives private
+        copies. Results are copied before the next call, so reusable output
+        buffers are safe. Keep keys and shapes consistent across refinements.
     return_info : bool, optional
         Default: False.
         True returns integration diagnostics with the response mapping.
+        convergence_scope and checked_observables identify which outputs
+        were checked. Only these quantities drive the stopping decision.
         convergence_drivers records the largest relative change at every
         refinement, with observable, zero-based index and offset in metres.
         Custom observables report their own indices and offset_m=None.
     strict : bool, optional
         Default: True.
         True raises on unresolved numerical failures; False returns explicit
-        failed slots/diagnostics. A returned partial result is not a passed
+        warnings for unresolved integrals. Set return_info=True to inspect the
+        range and spacing checks. A returned partial result is not a passed
         accuracy check.
     control : RunControl or None, optional
         Default: None.
         Optional progress, cancellation and cooperative time limit; None adds no
         external control.
-    integration : {'auto', 'split'}, optional
+    integration : {'auto', 'split', 'contour'}, optional
         Default: 'auto'.
-        auto preserves the established ordinary vertical path and uses split
-        grids for extreme near field; split explicitly uses separate pole and
-        geometric-tail grids.
+        auto estimates the real-grid cost at each frequency and switches to
+        an outgoing contour for very low loss or costly close offsets.
+        split requests separate pole and tail grids. contour explicitly uses
+        the outgoing contour. Any zero damping or nonzero depth requires it.
 
     Returns
     -------
@@ -567,7 +761,7 @@ def synthetic_sensor_records(
 
     Notes
     -----
-    Mechanical responses for a surface point force. For source_direction='radial',
+    For the default surface geometry and source_direction='radial',
     a single horizontal force acts along +x. Supply offsets x_receiver-x_source
     on either side, excluding zero. ux denotes outward radial motion, so ux,
     uz, exx and pressure reverse sign across the source. An x-directed
@@ -584,130 +778,121 @@ def synthetic_sensor_records(
     p is seabed pressure (Pa/N; water required). Frequency derivatives are
     inexpensive postprocessing, not new integrations. No source is applied.
 
-    Range and spacing refinements check each component independently. An
-    optional observables(data,frequency) mapping lets finite-gauge differences
+    By default, refinements check each component independently. An
+    optional observables(data,frequency) mapping replaces these checks and lets finite-gauge differences
     be checked directly, avoiding reliance on endpoint convergence alone.
-    Specify positive damping for solids whose dp/ds are unspecified.
-    Explicit per-material ratios override this scalar fallback. Pass damping=0
-    to avoid adding fallback loss; synthesis then requires every material to
-    have its own positive dp/ds. The notebooks supply explicit material ratios.
-    integration='auto' retains the established vertical path for ordinary
-    geometry and selects split grids for extreme near field; 'split' requests
-    the pole/geometric-tail integration explicitly.
-    Only finite positive damping in every solid is supported, as in the
-    existing vertical synthesis. Resource/convergence failures stay explicit.
+    Supply damping for solids whose dp/ds are unspecified. Use damping=0
+    for elastic fallback. Explicit material ratios always take precedence.
+    For surface geometries with positive damping, integration='auto' chooses
+    the grid and 'split' requests separate pole and tail grids. At depth or
+    with any zero ratio all settings use an adaptive outgoing contour.
+    No numerical material loss is added.
     """
-    f = np.atleast_1d(np.asarray(frequencies, float))
-    r = np.atleast_1d(np.asarray(offsets, float))
-    if f.ndim != 1 or not len(f) or not np.isfinite(f).all() or np.any(f <= 0):
-        raise ValueError("frequencies must be positive and finite")
-    if not isinstance(source_direction, str) or source_direction not in (
-        "vertical",
-        "radial",
-        "transverse",
-    ):
-        raise ValueError("source_direction must be vertical, radial (+x), or transverse (+y)")
-    if source_direction == "radial":
-        if np.any(r == 0):
-            raise ValueError(
-                "Radial source offsets must be nonzero. Move receivers away from the force."
-            )
-        side = np.sign(r)
-        r = np.abs(r)
-    if r.ndim != 1 or not len(r) or not np.isfinite(r).all() or np.any(r <= 0):
-        raise ValueError("offsets must be positive and finite")
-    damping = checks_wave.synthesis_damping(profile, damping)
-    receiver_floor = checks_wave.receiver_floor(receiver_floor)
-    if not np.isfinite(damping) or damping < 0 or profile.min_damping(damping) <= 0:
-        raise ValueError("Positive P and S damping is required in every solid")
-    if not np.isfinite(rtol) or rtol <= 0:
-        raise ValueError("rtol must be positive and finite")
-    for value, name, minimum in [(max_refine, "max_refine", 1), (max_samples, "max_samples", 32)]:
-        if (
-            isinstance(value, (bool, np.bool_))
-            or not np.isfinite(value)
-            or int(value) != value
-            or value < minimum
-        ):
-            raise ValueError(name + " has an invalid integer limit")
+    f, r = _sensor_coordinates(frequencies, offsets, source_direction)
+    from . import depth
+
     components = (components,) if isinstance(components, str) else tuple(dict.fromkeys(components))
-    allowed = ("uz", "ux", "exx", "p") if source_direction != "transverse" else ("ut",)
-    if not components or any(c not in allowed for c in components):
-        raise ValueError(
-            "Source " + source_direction + " supports components " + ", ".join(allowed)
+    geometry = _requested_geometry(
+        profile, offsets, source_depth_m, receiver_depth_m, source_direction, components
+    )
+    r, side = _surface_offsets(source_direction, r, geometry is not None)
+    damping, receiver_floor = _sensor_limits(
+        profile, damping, receiver_floor, rtol, max_refine, max_samples
+    )
+    _check_sensor_request(source_direction, components, profile, integration, observables)
+    # Real-axis quadrature cannot resolve undamped guided poles. The same
+    # outgoing contour used at depth also works at the free surface or seabed.
+    if geometry is None and (integration == "contour" or profile.min_damping(damping) == 0):
+        geometry = depth.positions(
+            profile, offsets, source_depth_m, receiver_depth_m, source_direction, components
         )
-    if "p" in components and profile.water is None:
-        raise ValueError("Pressure receivers require a water layer")
-    if integration not in ("auto", "split"):
-        raise ValueError("integration must be auto or split")
-    if observables is not None and not callable(observables):
-        raise TypeError("observables must be callable or None")
+    if geometry is not None:
+        signed, zs, z = geometry
+        return depth.solve(
+            profile,
+            f,
+            signed,
+            zs,
+            z,
+            source_direction,
+            components,
+            damping,
+            rtol,
+            max_refine,
+            max_samples,
+            observables,
+            return_info,
+            strict,
+            receiver_floor,
+        )
     result = {c: np.empty((len(f), len(r)), complex) for c in components}
     records = []
     cache = {}
     for i, frequency in enumerate(f):
-        checkpoint("synthetic_frequency_started", frequency=float(frequency), index=i, count=len(f))
         if float(frequency) in cache:
+            checkpoint(
+                "synthetic_frequency_started", frequency=float(frequency), index=i, count=len(f)
+            )
             original = cache[float(frequency)]
             for c in components:
                 result[c][i] = result[c][original]
             records.append(deepcopy(records[original]))
+            checkpoint(
+                "synthetic_frequency_finished", frequency=float(frequency), index=i, count=len(f)
+            )
             continue
         cache[float(frequency)] = i
-        nearfield_split = 4 / r.min() > 60 * (2 * np.pi * frequency / profile.vs_min)
-        if (
-            source_direction == "vertical"
-            and components == ("uz",)
-            and observables is None
-            and integration == "auto"
-            and not nearfield_split
+        # Material interpretation warnings belong outside the numerical
+        # warning guard in _vertical_response. Resolve once for all components.
+        resolved = profile.at_frequency(frequency, damping)
+        if integration == "auto" and _surface_contour(resolved, frequency, r, damping, max_samples):
+            signed = r if side is None else r * side
+            data, checks = depth.solve(
+                resolved,
+                [frequency],
+                signed,
+                0.0,
+                np.zeros_like(r),
+                source_direction,
+                components,
+                damping,
+                rtol,
+                max_refine,
+                max_samples,
+                observables,
+                True,
+                strict,
+                receiver_floor,
+                index_start=i,
+                total_count=len(f),
+            )
+            _store_frequency(result, data, i)
+            records.append(checks[0])
+            continue
+        checkpoint("synthetic_frequency_started", frequency=float(frequency), index=i, count=len(f))
+        if _vertical_grid(
+            source_direction, components, observables, integration, frequency, r, profile
         ):
-            # Preserve the established default path and its numerical results exactly.
-            with warnings.catch_warnings(record=True) as caught:
-                warnings.simplefilter("always")
-                data, info = ex.synthetic_vertical_records(
-                    profile,
-                    [frequency],
-                    r,
-                    damping=damping,
-                    rtol=rtol,
-                    max_refine=max_refine,
-                    return_info=True,
-                    max_samples=max_samples,
-                    receiver_floor=receiver_floor,
-                )
-            record = dict(info[0])
-            record["components"] = ["uz"]
-            record.setdefault("method", "existing vertical integrator")
-            if strict and (not record["range_converged"] or not record["step_converged"] or caught):
-                raise SyntheticConvergenceError(
-                    f"Vertical response not verified at {frequency:g} Hz", record
-                )
+            data, record = _vertical_response(
+                resolved,
+                frequency,
+                r,
+                damping,
+                rtol,
+                max_refine,
+                max_samples,
+                receiver_floor,
+                strict,
+            )
             result["uz"][i] = data[0]
             records.append(record)
             checkpoint(
                 "synthetic_frequency_finished", frequency=float(frequency), index=i, count=len(f)
             )
             continue
-        w = 2 * np.pi * frequency
-        resolved = profile.at_frequency(frequency, damping)
-        kernel = {"vertical": _Kernel, "radial": _RadialKernel, "transverse": _TransverseKernel}[
-            source_direction
-        ](resolved, w, r, components, damping)
-        minimum_speed = min(
-            resolved.vs_min,
-            resolved.water.sound_speed if resolved.water is not None else resolved.vs_min,
+        kernel, kmax, A, B = _surface_quadrature(
+            frequency, resolved, damping, source_direction, r, components, max_samples
         )
-        kmax = 6 * w / minimum_speed
-        oscillation_step = 2 * np.pi / r.max() / 40
-        dk = min(oscillation_step, (w / minimum_speed) * resolved.min_damping(damping) / 10)
-        if not np.isfinite(kmax) or not np.isfinite(dk) or dk <= 0 or kmax <= 0:
-            raise ValueError("Frequency/geometry exceeds floating-point integration range")
-        na = max(16, int(np.ceil(kmax / dk)))
-        if na >= max_samples:
-            raise SyntheticConvergenceError("Initial pole grid exceeds max_samples")
-        A = _Trapezoid(kernel, 0.0, kmax / na, na)
-        B = _Tail(kernel, kmax, max(2 * kmax, 4 / r.min()), oscillation_step, max_samples - na)
 
         def full(A=A, B=B, kernel=kernel):
             data = (A.value() + B.value()) / (2 * np.pi) + kernel.static
@@ -748,7 +933,7 @@ def synthetic_sensor_records(
                 next_observed, observed, history, "tail_range", physical_offsets, receiver_floor
             )
             value, observed = new, next_observed
-            if max(range_change.values()) < rtol:
+            if checks_wave.range_verified(history["tail_range"], rtol):
                 range_ok = True
                 break
         for _ in range(int(max_refine)):
@@ -765,13 +950,16 @@ def synthetic_sensor_records(
         record = {
             "receiver_floor": receiver_floor,
             "frequency": float(frequency),
+            **checks_wave.convergence_scope(observables, observed),
             "range_converged": bool(range_ok),
             "step_converged": bool(step_ok and tail_ok),
             "range_change": max(range_change.values()),
             "step_change": max(max(pole_change.values()), max(tail_change.values())),
             "convergence_drivers": history,
             "observable_changes": {
-                "pole_spacing": pole_change, "tail_range": range_change, "tail_spacing": tail_change
+                "pole_spacing": pole_change,
+                "tail_range": range_change,
+                "tail_spacing": tail_change,
             },
             "k_max": float(B.end),
             "n_k": A.n + B.n,

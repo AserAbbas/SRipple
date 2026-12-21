@@ -95,21 +95,27 @@ def test_model_from_visible_rows(case, vs, water, tmp_path):
         ns["state"].start("run", ns)
 
 
-def test_only_one_example_and_no_path_injection():
-    assert [p.name for p in EXAMPLES.iterdir() if p.is_file()] == ["synthetic_simulation.ipynb"]
-    source = (EXAMPLES/"synthetic_simulation.ipynb").read_text(encoding="utf8")
-    assert "from sripple.notebook import" in source and "sys.path" not in source
-    assert "PROFILE_NAME" not in source
+def test_packaged_examples_and_no_path_injection():
+    names = {"synthetic_simulation.ipynb", "wavefield_decomposition.ipynb"}
+    assert {p.name for p in EXAMPLES.iterdir() if p.is_file()} == names
+    for name in names:
+        source = (EXAMPLES / name).read_text(encoding="utf8")
+        assert "from sripple.notebook import" in source and "sys.path" not in source
+        assert "PROFILE_NAME" not in source
 
 
-def test_notebook_loader_matches_reference():
+@pytest.mark.parametrize("example", ["synthetic_simulation.ipynb", "wavefield_decomposition.ipynb"])
+def test_notebook_loader_matches_reference(example):
     """Reject unexpected notebook code before testing the loader in-process."""
-    book = json.loads((EXAMPLES / "synthetic_simulation.ipynb").read_text(encoding="utf8"))
+    book = json.loads((EXAMPLES / example).read_text(encoding="utf8"))
     source = next("".join(c["source"]) for c in book["cells"]
                   if "def _load_sripple(" in "".join(c["source"]))
     prefix, call, _ = source.partition("\ntry:\n    pm = _load_sripple()")
     assert call
     reference = Path(__file__).with_name("_notebook_bootstrap.py").read_text(encoding="utf8")
+    if example == "wavefield_decomposition.ipynb":
+        reference = reference.replace("synthetic_simulation.ipynb", example)
+        reference = reference.replace('"steps.py"', '"wavefield.py"')
     expected = ast.parse(reference).body[1:]  # Skip the module docstring.
     actual = ast.parse(prefix).body
     assert sorted(ast.dump(node) for node in actual[:-1]) == sorted(ast.dump(node) for node in expected[:-1])

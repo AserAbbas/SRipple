@@ -53,16 +53,17 @@ def test_scholte_deep_water(vs, vp, rho, cw, rw, depth, loss):
     assert np.all(result.amplitude["p"][:, 0] > 0)
 
 
-def test_sparse_exploration_confirms_dense_for_each_band(tmp_path):
+@pytest.mark.parametrize("method", ["sparse", "reduced"])
+def test_exploration_confirms_dense_for_each_band(tmp_path, method):
     p = sr.SeabedProfile.from_arrays([], [200.0], [400.0], [1800.0], dp=[0.01], ds=[0.01])
     f = [20.0, 4.0, 20.0]
-    trial = sr.compute_modes_auto(p, f, damped_solver="sparse", source_direction="radial")
-    dense = sr.compute_modes_auto(p, f, source_direction="radial")
+    trial = sr.compute_modes_auto(p, f, damped_solver=method, source_direction="radial")
+    dense = sr.compute_modes_auto(p, f, source_direction="radial", damped_solver="dense")
     history = trial.diagnostics["accuracy"]["bands"]
     assert len(history) == 2
     for band in history:
         solves = band["solve_history"]
-        assert any(item["sparse_used"].any() for item in solves[:-1])
+        assert any(item[method + "_used"].any() for item in solves[:-1])
         assert solves[-1]["settings"]["damped_solver"] == "dense"
         assert band["converged"]
     for field in ("near_real_discarded", "sparse_fallback", "sparse_used"):
@@ -73,7 +74,7 @@ def test_sparse_exploration_confirms_dense_for_each_band(tmp_path):
     target = tmp_path / "sparse.npz"
     trial.save(target)
     loaded = sr.load_result(target)
-    assert loaded.run_metadata["settings"]["damped_solver"] == "sparse"
+    assert loaded.run_metadata["settings"]["damped_solver"] == method
     assert (
         loaded.diagnostics["accuracy"]["bands"][0]["solve_history"][-1]["settings"]["damped_solver"]
         == "dense"

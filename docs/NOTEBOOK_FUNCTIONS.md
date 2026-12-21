@@ -2,13 +2,15 @@
 
 Change the visible settings and run the edited cell before continuing. After changing the model or source, restart the kernel and run all cells. To change figures alone, start at Step 5.
 
+The optional theoretical P–SV curves use automatic solver selection. SRipple checks matrix conditioning and the interaction of neighboring modes at each frequency. If a check fails, it repeats that frequency with dense QZ. Automatic mesh refinement uses dense QZ for final confirmation.
+
 Step 6 uses cylindrical steering by default. Set `IMAGE_STEERING = "plane"` to reproduce the earlier image. Choose `IMAGE_WEIGHTING = "sqrt"` to multiply each receiver by the square root of its horizontal distance from the source. The default `"none"` gives equal weights.
 
 With `IMAGE_NORMALIZE_TRACES = True`, each nonzero spectrum has unit magnitude before weighting. In this case square-root weighting emphasizes distant receivers, including any noise they contain. To compensate approximately for cylindrical spreading in recorded amplitudes, use `False` with `"sqrt"`. This cannot correct material loss or separate interfering waves. Rerun Step 6 to update the image, then rerun the save step to export the new result. The waveform solver does not need to run again.
 
 ## Receiver layout in Step 2
 
-The cross-section shows each signed horizontal position once. The legend gives the receiver count for a single group. For multiple groups it gives the number of unique positions. If any group has different positions, the second panel lists every group with its own count in parentheses. Reading from top to bottom follows the group order in the input cell. All groups are at the same physical surface.
+The cross-section shows each signed horizontal position once. The legend gives the receiver count for a single group. For multiple groups it gives the number of unique positions. If any group has different positions, the second panel lists every group with its own count in parentheses. Reading from top to bottom follows the group order in the input cell. For surface layouts, the rows distinguish groups. For depth layouts, inspect the actual receiver depths in the cross-section.
 
 For identical positions, set `SHOW_IDENTICAL_RECEIVER_ROWS = True` to see each group separately. This switch affects the figure only. Reordering a set of positions leaves the comparison unchanged. Receivers on opposite sides of the source have different positions even if the distances are equal.
 
@@ -53,7 +55,7 @@ $$
 D_P\geq\frac{4}{3}\left(\frac{V_S}{V_P}\right)^2D_S.
 $$
 
-For Kjartansson damping, the program checks the complex moduli at each frequency. See [material damping](../DAMPING_MODELS.md#physical-checks). A single supplied material ratio applies to both wave types. Uniform damping overrides layer values. Synthetic time records require positive damping in every solid.
+For Kjartansson damping, the program checks the complex moduli at each frequency. See [material damping](../DAMPING_MODELS.md#physical-checks). A single supplied material ratio applies to both wave types. Uniform damping overrides layer values. Select elastic to set every P and S damping ratio to zero for synthetic time records.
 
 The profile preview shows damping as a percentage. Depth $z=0$ is the seabed or ground surface. Depth increases downward, with any water above the solid.
 
@@ -73,7 +75,7 @@ Add dictionaries for more groups/types.
 | `strain_rate` | s⁻¹ |
 | `pressure` | Pa |
 
-All sources and receivers are at the seabed or ground surface. A transverse force acts in the $+y$ direction, perpendicular to the array. Its sensors measure positive motion along $+y$ on both sides. A vertical force or inline force along $+x$ uses the other sensor types. Radial motion is positive away from the source.
+The default source and receivers are at the ground or seabed. Set `SOURCE_DEPTH_M` and `depth_m` for other positions. See [depth examples](../DEPTH.md). A transverse force acts in the $+y$ direction, perpendicular to the array. Its sensors measure positive motion along $+y$ on both sides. A vertical force or inline force along $+x$ uses the other sensor types. Radial motion is positive away from the source.
 
 Let $x$ be the signed position in `x_m` and $x_s$ the source position. The receiver offset is $r=\lvert x-x_s\rvert$. A receiver or gauge must stay clear of the source. Set `gauge_length_m` to `None` for point strain.
 
@@ -103,7 +105,7 @@ For record length $T$ and sample interval $\Delta t$, the sample count $N=T/\Del
 
 `sim.run_simulation` solves only excited frequencies and shares responses across groups. At angular frequency $\omega$, the spectral multiplier is $-i\omega$ for velocity and strain rate and $(-i\omega)^2$ for acceleration. Compatible source shapes, amplitudes and derivatives can reuse `sim.ResponseCache`. The returned `transfer` is the unit-force response. Both `spectra` and `traces` include the source and chosen derivative.
 
-Synthetic integration requires positive P-wave and S-wave damping in every solid. Specify the ratios for each material or set one uniform ratio in Step 1.
+In Step 1, supply each material’s ratios, choose a uniform ratio, or select **elastic** to remove material damping throughout.
 
 ## Display and exports
 

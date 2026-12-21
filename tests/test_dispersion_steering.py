@@ -55,7 +55,7 @@ def test_control_errors(options, name):
 
 
 def test_missing_and_invalid_samples():
-    opts = dict(steering="cylindrical", weighting="sqrt")
+    opts = {"steering": "cylindrical", "weighting": "sqrt"}
     for r, f in [([0, 1, 2], 4), ([1, 2, 3], 0)]:
         with pytest.raises(ValueError, match="positive"):
             fdbf_power([[1, 1, 1]], r, [f], [200], **opts)
@@ -64,15 +64,15 @@ def test_missing_and_invalid_samples():
     assert np.isnan(p[0, 0]) and np.isfinite(p[1, 0])
 
 
-@pytest.mark.parametrize("overrides", [{}, dict(IMAGE_STEERING="plane", IMAGE_WEIGHTING="sqrt",
-                                             IMAGE_NORMALIZE_TRACES=False)])
+@pytest.mark.parametrize("overrides", [{}, {"IMAGE_STEERING": "plane", "IMAGE_WEIGHTING": "sqrt",
+                                             "IMAGE_NORMALIZE_TRACES": False}])
 def test_step_six(overrides):
     from matplotlib import pyplot as plt
     r = np.arange(1., 31.)
     f = np.array([8., 10.])
     u = hankel1(0, 2*np.pi*f[:, None]*r/200.)
-    group = dict(offset_m=r, spectra=u.copy(), label="Vertical displacement", sensor="uz")
-    simulation = dict(groups=[group], frequency_hz=f)
+    group = {"offset_m": r, "spectra": u.copy(), "label": "Vertical displacement", "sensor": "uz"}
+    simulation = {"groups": [group], "frequency_hz": f}
     fig, result = steps.images(True, simulation, 100., 300., 2., None, 0., **overrides)[0]
     try:
         assert result["steering"] == overrides.get("IMAGE_STEERING", "cylindrical")

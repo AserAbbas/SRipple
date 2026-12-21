@@ -53,6 +53,7 @@ The automatic search selects trapped elastic seeds below the resolved
 half-space shear speed. Their damped continuations can cross this speed.
 The solver does not search independently for leaky modes.
 """
+
 from __future__ import annotations
 
 import warnings
@@ -67,23 +68,41 @@ from numpy.polynomial.legendre import leggauss
 
 from . import modal_result as _modal_result
 from .control import checkpoint, contextual_task, controlled
-from .profile import SeabedProfile, complex_moduli
+from .profile import (
+    SeabedProfile,
+    _boolean,
+    _damping_ratio,
+    _integer_count,
+    _positive_scalar,
+    complex_moduli,
+)
 from .provenance import run_metadata as build_run_metadata
 
 # Keep existing imports from tlm working for callers and notebook helpers.
 ModalResult = _modal_result.ModalResult
 _positive_gauge_length = _modal_result._positive_gauge_length
 
-__all__ = ["MeshOptions", "ModalResult", "compute_modes", "SENSORS", "ElasticReference", "elastic_reference",
-           "convergence_check", "MeshLimitError", "legacy_search_band"]
+__all__ = [
+    "MeshOptions",
+    "ModalResult",
+    "compute_modes",
+    "SENSORS",
+    "ElasticReference",
+    "elastic_reference",
+    "convergence_check",
+    "MeshLimitError",
+    "legacy_search_band",
+]
 
 #: Sensor keys returned in ``ModalResult.amplitude``.
 SENSORS = ("uz", "ux", "p", "exx")
 
 
 def _check_psv_source(direction):
-    if not isinstance(direction, str) or direction not in ('vertical', 'radial'):
-        raise ValueError("For Rayleigh or Scholte modes choose source_direction='vertical' or 'radial' (+x). For a transverse force use compute_love_modes.")
+    if not isinstance(direction, str) or direction not in ("vertical", "radial"):
+        raise ValueError(
+            "For Rayleigh or Scholte modes choose source_direction='vertical' or 'radial' (+x). For a transverse force use compute_love_modes."
+        )
 
 
 class MeshLimitError(MemoryError):
@@ -160,30 +179,18 @@ class MeshOptions:
         return replace(mesh, pml_first_length=min(0.5, 0.05 * profile.vs_min / ceiling))
 
     def __post_init__(self) -> None:
-        v = self.design_frequency_hz
-        if v is not None:
-            if (isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating))
-                    or not np.isfinite(v) or v <= 0):
-                raise ValueError("design_frequency_hz must be positive and finite")
-            object.__setattr__(self, "design_frequency_hz", float(v))
-        if not (np.isfinite(self.pml_growth) and self.pml_growth > 1):
+        for name in ("design_frequency_hz", "water_elements_per_wavelength"):
+            value = getattr(self, name)
+            if value is not None:
+                object.__setattr__(self, name, _positive_scalar(value, name))
+        for name in ("elements_per_wavelength", "pml_first_length", "pml_growth"):
+            object.__setattr__(self, name, _positive_scalar(getattr(self, name), name))
+        if self.pml_growth <= 1:
             raise ValueError("pml_growth must be finite and greater than one")
         if self.max_dof is not None:
-            v = self.max_dof
-            if not (np.isfinite(float(v)) and int(v) == v and v >= 1):
-                raise ValueError("max_dof must be a positive integer or None")
-            object.__setattr__(self, "max_dof", int(v))
-        if self.water_elements_per_wavelength is not None and not (
-                np.isfinite(self.water_elements_per_wavelength) and self.water_elements_per_wavelength > 0):
-            raise ValueError("water_elements_per_wavelength must be positive and finite (or None)")
-        for lab in ("order", "n_pml"):
-            v = getattr(self, lab)
-            if not (np.isfinite(float(v)) and int(v) == v and v >= 1):
-                raise ValueError(f"{lab} must be a positive integer")
-            object.__setattr__(self, lab, int(v))          # accept 5.0, store 5
-        for v, lab in ((self.elements_per_wavelength, "elements_per_wavelength"), (self.pml_first_length, "pml_first_length")):
-            if not (np.isfinite(v) and v > 0):
-                raise ValueError(f"{lab} must be positive and finite")
+            object.__setattr__(self, "max_dof", _integer_count(self.max_dof, "max_dof"))
+        for name in ("order", "n_pml"):
+            object.__setattr__(self, name, _integer_count(getattr(self, name), name))
         if self.water_mesh not in ("graded", "conservative"):
             raise ValueError("water_mesh must be 'graded' or 'conservative'")
 
@@ -198,20 +205,32 @@ def _reference_integrals(order: int) -> tuple[np.ndarray, np.ndarray, np.ndarray
     nodes = np.linspace(-1.0, 1.0, order + 1)
     gp, gw = leggauss(order + 1)
     n = order + 1
-    NN = np.zeros((n, n)); NB = np.zeros((n, n)); BB = np.zeros((n, n))
+    NN = np.zeros((n, n))
+    NB = np.zeros((n, n))
+    BB = np.zeros((n, n))
     for x, w in zip(gp, gw):
-        N = np.empty(n); B = np.empty(n)
+        N = np.empty(n)
+        B = np.empty(n)
         for i in range(n):
             o = np.delete(nodes, i)
             N[i] = np.prod((x - o) / (nodes[i] - o))
-            B[i] = sum(np.prod((x - np.delete(o, m)) / (nodes[i] - np.delete(o, m))) / (nodes[i] - o[m])
-                       for m in range(order))
-        NN += w * np.outer(N, N); NB += w * np.outer(N, B); BB += w * np.outer(B, B)
+            B[i] = sum(
+                np.prod((x - np.delete(o, m)) / (nodes[i] - np.delete(o, m))) / (nodes[i] - o[m])
+                for m in range(order)
+            )
+        NN += w * np.outer(N, N)
+        NB += w * np.outer(N, B)
+        BB += w * np.outer(B, B)
     return NN, NB, BB
 
 
-def _element_sizes(segments: list[tuple[float, float]], f_max: float, opts: MeshOptions,
-                   first: float, growth: float) -> tuple[np.ndarray, np.ndarray]:
+def _element_sizes(
+    segments: list[tuple[float, float]],
+    f_max: float,
+    opts: MeshOptions,
+    first: float,
+    growth: float,
+) -> tuple[np.ndarray, np.ndarray]:
     """Element sizes for consecutive segments (thickness, local shear or sound
     speed), starting at the reference surface (the seabed) and growing
     geometrically, capped by the local wavelength criterion."""
@@ -221,13 +240,17 @@ def _element_sizes(segments: list[tuple[float, float]], f_max: float, opts: Mesh
         cap = c / (f_max * opts.elements_per_wavelength)
         z = 0.0
         while z < h:
-            if len(sizes) % 64 == 0: checkpoint()
+            if len(sizes) % 64 == 0:
+                checkpoint()
             e = min(s, cap, h - z)
-            if h - z - e < 0.3 * min(s, cap):      # avoid a sliver at the boundary
+            if h - z - e < 0.3 * min(s, cap):  # avoid a sliver at the boundary
                 e = h - z
             if e <= 0 or z + e <= z:
                 raise ValueError("Element size cannot be represented at this model scale")
-            sizes.append(e); seg.append(i); z += e; s *= growth
+            sizes.append(e)
+            seg.append(i)
+            z += e
+            s *= growth
             if opts.max_dof is not None and len(sizes) * opts.order > opts.max_dof:
                 raise MeshLimitError(f"Mesh needs more than {opts.max_dof} unknowns")
     return np.asarray(sizes), np.asarray(seg, dtype=int)
@@ -258,10 +281,10 @@ class _System:
     K2: np.ndarray
     K0: np.ndarray
     M: np.ndarray
-    n_solid: int            # number of solid nodes (each has x and scaled-z unknowns)
-    i_x0: int               # seabed horizontal unknown
-    i_z0: int               # seabed vertical (scaled) unknown
-    i_p0: Optional[int]     # seabed pressure (scaled) unknown
+    n_solid: int  # number of solid nodes (each has x and scaled-z unknowns)
+    i_x0: int  # seabed horizontal unknown
+    i_z0: int  # seabed vertical (scaled) unknown
+    i_p0: Optional[int]  # seabed pressure (scaled) unknown
     rho_w: float = 0.0
 
     def operator(self, omega: float) -> np.ndarray:
@@ -290,7 +313,9 @@ def _resolve_mesh(profile, f, mesh):
             f"pml_first_length={mesh.pml_first_length:g} m exceeds 1/4 of the shortest "
             f"input S wavelength ({wavelength:g} m). This explicit mesh may lose modes. "
             "Omit mesh for automatic sizing or check with compute_modes_auto.",
-            UserWarning, stacklevel=3)
+            UserWarning,
+            stacklevel=3,
+        )
     return mesh
 
 
@@ -305,8 +330,9 @@ def _mesh_design(profile, f, mesh, damping):
     return design, profile.at_frequency(design, damping)
 
 
-def _assemble(profile: SeabedProfile, f_max: float, opts: MeshOptions, damping: float = 0.0,
-              *, geometry=None) -> _System:
+def _assemble(
+    profile: SeabedProfile, f_max: float, opts: MeshOptions, damping: float = 0.0, *, geometry=None
+) -> _System:
     checkpoint("assembly_started", frequency_max=float(f_max))
     d = opts.order
     if opts.max_dof is not None and d > opts.max_dof:
@@ -321,13 +347,15 @@ def _assemble(profile: SeabedProfile, f_max: float, opts: MeshOptions, damping: 
     segs = [(l.thickness, l.vs) for l in sizing.layers]
     sizes, seg = _element_sizes(segs, f_max, opts, first, growth)
     n_el = len(sizes)
-    n_nodes = n_el * d + 1 + opts.n_pml            # + PMDL nodes (last one clamped)
+    n_nodes = n_el * d + 1 + opts.n_pml  # + PMDL nodes (last one clamped)
     nd = 2 * n_nodes
     # Plan both media before allocating any dense system matrices.
     fsizes = None
     wat = profile.water
     if wat is not None:
-        cap_speed = wat.sound_speed if opts.water_mesh == "graded" else min(sizing.vs_min, wat.sound_speed)
+        cap_speed = (
+            wat.sound_speed if opts.water_mesh == "graded" else min(sizing.vs_min, wat.sound_speed)
+        )
         if opts.water_elements_per_wavelength is None:
             wopts, wfirst, wgrowth = opts, first, growth
         else:
@@ -340,10 +368,14 @@ def _assemble(profile: SeabedProfile, f_max: float, opts: MeshOptions, damping: 
         raise MeshLimitError(f"Mesh needs {total_dof} unknowns; configured limit is {opts.max_dof}")
     damped = profile.max_damping(damping) > 0
     dt = complex if damped else float
-    Kzz = np.zeros((nd, nd), dt); Kzy = np.zeros((nd, nd), dt); Kyy = np.zeros((nd, nd), dt); Ms = np.zeros((nd, nd))
+    Kzz = np.zeros((nd, nd), dt)
+    Kzy = np.zeros((nd, nd), dt)
+    Kyy = np.zeros((nd, nd), dt)
+    Ms = np.zeros((nd, nd))
     I2 = np.eye(2)
     for e, (L, i) in enumerate(zip(sizes, seg)):
-        if e % 32 == 0: checkpoint()
+        if e % 32 == 0:
+            checkpoint()
         lay = profile.layers[i]
         Dzz, Dzy, Dyy = _elastic_D(*_moduli(lay, damping))
         J = 0.5 * L
@@ -363,7 +395,7 @@ def _assemble(profile: SeabedProfile, f_max: float, opts: MeshOptions, damping: 
     B1 = np.kron(np.array([[-0.5, 0.5]]), I2)
     base = 2 * n_el * d
     for m in range(opts.n_pml):
-        L = opts.pml_first_length * opts.pml_growth ** m
+        L = opts.pml_first_length * opts.pml_growth**m
         J = 0.5 * L
         B = B1 / J
         sl = slice(base + 2 * m, base + 2 * m + 4)
@@ -371,10 +403,12 @@ def _assemble(profile: SeabedProfile, f_max: float, opts: MeshOptions, damping: 
         Kzy[sl, sl] += (-N1.T @ Dzy @ B + B.T @ Dzy.T @ N1) * (2 * J)
         Kyy[sl, sl] += B.T @ Dyy @ B * (2 * J)
         Ms[sl, sl] += N1.T @ N1 * (2 * J * hs.density)
-    keep = slice(0, nd - 2)                        # clamp the deepest PMDL node
+    keep = slice(0, nd - 2)  # clamp the deepest PMDL node
     Kzz, Kzy, Kyy, Ms = (A[keep, keep] for A in (Kzz, Kzy, Kyy, Ms))
 
-    x = np.arange(0, Kzz.shape[0], 2); y = x + 1; ns = len(x)
+    x = np.arange(0, Kzz.shape[0], 2)
+    y = x + 1
+    ns = len(x)
     Z = np.zeros((ns, ns), dt)
     # Bhaumik & Cox (2026), Eq. 5. The scaled solid problem is linear in k^2.
     # SRipple adds the pressure unknowns and coupling in _System.operator.
@@ -390,17 +424,24 @@ def _assemble(profile: SeabedProfile, f_max: float, opts: MeshOptions, damping: 
     # ---- water column (seabed upward), pressure unknowns, p = 0 at the surface
     wat = profile.water  # fluid geometry was planned before dense allocation
     nf = len(fsizes) * d + 1
-    Af = np.zeros((nf, nf)); Gf = np.zeros((nf, nf))
+    Af = np.zeros((nf, nf))
+    Gf = np.zeros((nf, nf))
     for e, L in enumerate(fsizes):
         J = 0.5 * L
         sl = slice(e * d, e * d + d + 1)
         Af[sl, sl] += NN * J
         Gf[sl, sl] += BB / J
-    Af, Gf = Af[:-1, :-1], Gf[:-1, :-1]           # drop the sea-surface node (p = 0)
+    Af, Gf = Af[:-1, :-1], Gf[:-1, :-1]  # drop the sea-surface node (p = 0)
     n_s, n_f = 2 * ns, nf - 1
-    K2t = np.zeros((n_s + n_f, n_s + n_f), dt); K0t = np.zeros_like(K2t); Mt = np.zeros((n_s + n_f, n_s + n_f))
-    K2t[:n_s, :n_s] = K2; K0t[:n_s, :n_s] = K0; Mt[:n_s, :n_s] = M
-    K2t[n_s:, n_s:] = Af; K0t[n_s:, n_s:] = Gf; Mt[n_s:, n_s:] = Af / wat.sound_speed ** 2
+    K2t = np.zeros((n_s + n_f, n_s + n_f), dt)
+    K0t = np.zeros_like(K2t)
+    Mt = np.zeros((n_s + n_f, n_s + n_f))
+    K2t[:n_s, :n_s] = K2
+    K0t[:n_s, :n_s] = K0
+    Mt[:n_s, :n_s] = M
+    K2t[n_s:, n_s:] = Af
+    K0t[n_s:, n_s:] = Gf
+    Mt[n_s:, n_s:] = Af / wat.sound_speed**2
     return _System(K2t, K0t, Mt, ns, 0, ns, n_s, wat.density)
 
 
@@ -413,7 +454,8 @@ def _equilibrate(A: np.ndarray, B: np.ndarray, n_iter: int = 8):
     magnitude; scaling leaves the eigenvalues unchanged mathematically but
     removes their sensitivity to rounding (physics review, finding F2)."""
     n = A.shape[0]
-    dr = np.ones(n); dc = np.ones(n)
+    dr = np.ones(n)
+    dc = np.ones(n)
     # Private Fortran buffers can be scaled and consumed by LAPACK in place.
     # The caller matrices (including cached references) stay untouched.
     As, Bs = np.array(A, copy=True, order="F"), np.array(B, copy=True, order="F")
@@ -430,16 +472,18 @@ def _equilibrate(A: np.ndarray, B: np.ndarray, n_iter: int = 8):
         del magnitude
         rr = 1.0 / np.sqrt(np.where(rows > 0, rows, 1.0))
         cc = 1.0 / np.sqrt(np.where(columns > 0, columns, 1.0))
-        As *= rr[:, None]; As *= cc[None, :]
-        Bs *= rr[:, None]; Bs *= cc[None, :]
-        dr *= rr; dc *= cc
+        As *= rr[:, None]
+        As *= cc[None, :]
+        Bs *= rr[:, None]
+        Bs *= cc[None, :]
+        dr *= rr
+        dc *= cc
     return As, Bs, dr, dc
 
 
 def _elastic_mask(k, w, vmin, vmax):
     """Apply the existing real-root criterion and count borderline rejections."""
-    in_band = (np.isfinite(k) & (k.real > 0) &
-               (k.real >= w / vmax) & (k.real <= w / vmin))
+    in_band = np.isfinite(k) & (k.real > 0) & (k.real >= w / vmax) & (k.real <= w / vmin)
     scale = np.abs(k)
     imag = np.abs(k.imag)
     real = imag <= 1e-6 * scale
@@ -447,7 +491,9 @@ def _elastic_mask(k, w, vmin, vmax):
     return in_band & real, int(np.count_nonzero(nearby))
 
 
-def _solve_one(sys_: _System, f: float, vmin: float, vmax: float, amplitudes: bool, source_direction="vertical"):
+def _solve_one(
+    sys_: _System, f: float, vmin: float, vmax: float, amplitudes: bool, source_direction="vertical"
+):
     w = 2 * np.pi * f
     A = sys_.operator(w)
     B = -sys_.K2
@@ -456,12 +502,18 @@ def _solve_one(sys_: _System, f: float, vmin: float, vmax: float, amplitudes: bo
     ok, discarded = _elastic_mask(k, w, vmin, vmax)
     idx = np.where(ok)[0]
     kr = k.real[idx]
-    order = np.argsort(-kr)                        # slowest mode first
+    order = np.argsort(-kr)  # slowest mode first
     idx, kr = idx[order], kr[order]
     v = w / kr
     att = np.zeros(len(idx))
     st = np.ones(len(idx), bool)
-    diag = {"eig_solves": 1, "rejected_steps": 0, "max_ratio": 0.0, "n_elastic": len(idx), "near_real_discarded": discarded}
+    diag = {
+        "eig_solves": 1,
+        "rejected_steps": 0,
+        "max_ratio": 0.0,
+        "n_elastic": len(idx),
+        "near_real_discarded": discarded,
+    }
     if not amplitudes:
         return v, None, att, st, diag
     return v, _amplitudes(sys_, VR[:, idx], VL[:, idx], B, kr, source_direction), att, st, diag
@@ -486,8 +538,11 @@ def _amplitudes(sys_: _System, VR, VL, B, kr, source_direction="vertical") -> di
         # source and receiver factors for dry Rayleigh modes. In this scaled
         # pencil the x equation was divided by k: the load has magnitude 1/|k|.
         # The left vector projects that load even with water and material loss.
-        lf = (np.conj(l[sys_.i_z0]) if source_direction == "vertical"
-              else np.conj(l[sys_.i_x0]) / kr[j])
+        lf = (
+            np.conj(l[sys_.i_z0])
+            if source_direction == "vertical"
+            else np.conj(l[sys_.i_x0]) / kr[j]
+        )
         scale = abs(lf) / (2 * abs(b))
         out["uz"][j] = abs(r[sys_.i_z0]) * scale
         out["ux"][j] = kr[j] * abs(r[sys_.i_x0]) * scale
@@ -501,11 +556,25 @@ def _amplitudes(sys_: _System, VR, VL, B, kr, source_direction="vertical") -> di
     return out
 
 
+def _reduced_eig(A, B, vectors):
+    from ._reduced import reduced_eig
+
+    checkpoint("eigenproblem_started", matrix_size=int(A.shape[0]))
+    As, Bs, dr, dc = _equilibrate(A, B)
+    lam, vr, vl = reduced_eig(As, Bs)
+    checkpoint("eigenproblem_finished", matrix_size=int(A.shape[0]))
+    if vectors:
+        return lam, dc[:, None] * vr, dr[:, None] * vl
+    return lam, None, None
+
+
 def _eig(A, B, vectors: bool):
     checkpoint("eigenproblem_started", matrix_size=int(A.shape[0]))
     As, Bs, dr, dc = _equilibrate(A, B)
     if vectors:
-        lam, VL, VR = sla.eig(As, Bs, left=True, right=True, check_finite=False, overwrite_a=True, overwrite_b=True)
+        lam, VL, VR = sla.eig(
+            As, Bs, left=True, right=True, check_finite=False, overwrite_a=True, overwrite_b=True
+        )
         result = lam, dc[:, None] * VR, dr[:, None] * VL
     else:
         result = sla.eigvals(As, Bs, check_finite=False, overwrite_a=True), None, None
@@ -525,25 +594,30 @@ def _assign_impl(lam_c, lam_pred):
     The 0.5 gate was calibrated against a 16-step continuation (1190 modes,
     three profiles, 2-100 Hz): every wrong direct assignment had d1/d2 >= 0.66."""
     from scipy.optimize import linear_sum_assignment
-    kc = np.sqrt(np.asarray(lam_c, complex)); kp = np.sqrt(np.asarray(lam_pred, complex))
+
+    kc = np.sqrt(np.asarray(lam_c, complex))
+    kp = np.sqrt(np.asarray(lam_pred, complex))
     d = np.abs(kc[None, :] - kp[:, None])
     d[:, ~np.isfinite(kc)] = np.inf
     big = 1e300
     rows, cols = linear_sum_assignment(np.where(np.isfinite(d), d, big))
-    pick = np.empty(len(kp), int); pick[rows] = cols
+    pick = np.empty(len(kp), int)
+    pick[rows] = cols
     d1 = d[np.arange(len(kp)), pick]
-    d_other = d.copy(); d_other[np.arange(len(kp)), pick] = np.inf
+    d_other = d.copy()
+    d_other[np.arange(len(kp)), pick] = np.inf
     d2 = d_other.min(axis=1) if d.shape[1] > 1 else np.full(len(kp), np.inf)
     ratio = np.where(np.isfinite(d2), d1 / np.where(d2 > 0, d2, np.inf), 0.0)
     ok = np.isfinite(d1) & (d1 < 0.5 * d2)
     return pick, ok, ratio
 
 
-def _elastic_selection(sys_e: _System, f: float, vmin: float, vmax: float):
+def _elastic_selection(sys_e: _System, f: float, vmin: float, vmax: float, *, reduced=False):
     """Selected trapped elastic eigenpairs at one frequency (slowest first):
     (k^2 values, right vectors, left vectors, count of borderline rejections, nearest elastic gaps)."""
     w = 2 * np.pi * f
-    lam_e, VRe, VLe = _eig(sys_e.operator(w), -sys_e.K2, True)
+    solver = _reduced_eig if reduced else _eig
+    lam_e, VRe, VLe = solver(sys_e.operator(w), -sys_e.K2, True)
     k = np.sqrt(lam_e.astype(complex))
     ok, discarded = _elastic_mask(k, w, vmin, vmax)
     idx = np.where(ok)[0]
@@ -554,11 +628,74 @@ def _elastic_selection(sys_e: _System, f: float, vmin: float, vmax: float):
         distance = np.abs(k - k[i])
         distance[i] = np.inf
         gap[j] = np.min(np.where(np.isfinite(distance), distance, np.inf))
+    if reduced:
+        from ._reduced import ReductionRejected
+
+        # A nearly coincident pair or a root on a search boundary may
+        # change the elastic mode count or rank under small perturbations.
+        if discarded or np.any(gap < 1.0e-4 * abs(k[idx])):
+            raise ReductionRejected("elastic_gap")
+        for bound in (w / vmin, w / vmax):
+            if np.any(abs(k - bound) < 2.0e-9 * bound) or np.any(
+                abs(k[idx] - bound) < 1.0e-5 * bound
+            ):
+                raise ReductionRejected("band_edge")
     return lam_e[idx].real.astype(complex), VRe[:, idx], VLe[:, idx], discarded, gap
 
 
-def _solve_damped(sys_e: _System, sys_d: _System, f: float, vmin: float, vmax: float, amplitudes: bool,
-                  h_min: float = 1.0 / 8192, max_solves: int = 160, selection=None, source_direction="vertical", damped_solver="dense"):
+def _solve_with_fallback(*args, damped_solver, **kwargs):
+    """Reject the entire trial frequency before returning any partial modes."""
+    if damped_solver not in ("reduced", "auto"):
+        return _solve_damped(*args, damped_solver=damped_solver, **kwargs)
+    from ._reduced import ReductionRejected
+
+    scores = {}
+    try:
+        trial = _solve_damped(*args, damped_solver=damped_solver, scores=scores, **kwargs)
+        if not trial[3].all() or not len(trial[3]):
+            raise ReductionRejected("unresolved")
+        trial[-1].update(scores)
+        trial[-1]["reduced_used"] = 1
+        return trial
+    except (ReductionRejected, np.linalg.LinAlgError, FloatingPointError) as exc:
+        reason = str(exc) if isinstance(exc, ReductionRejected) else "factorization"
+    result = _solve_damped(*args, damped_solver="dense", **kwargs)
+    result[-1].update(scores)
+    result[-1]["reduced_fallback_reason"] = reason
+    return result
+
+
+def _predict_damped(lam0, R, L, discarded, gap, dA, dB, Be, damped_solver, scores):
+    """Compute the first variation and screen coupled modes in automatic trials."""
+    Lc = np.conj(L)
+    change_a, change_b = dA @ R, dB @ R
+    normalization = np.sum(Lc * (Be @ R), 0)
+    if damped_solver == "auto":
+        from ._reduced import check_coupling
+
+        # Also guard elastic selections supplied by the reference cache.
+        if discarded or np.any(gap < 1.0e-4 * abs(np.sqrt(lam0))):
+            from ._reduced import ReductionRejected
+
+            raise ReductionRejected("elastic_gap")
+        check_coupling(lam0, Lc.T @ (change_a - lam0 * change_b), normalization, scores)
+    return (np.sum(Lc * change_a, 0) - lam0 * np.sum(Lc * change_b, 0)) / normalization
+
+
+def _solve_damped(
+    sys_e: _System,
+    sys_d: _System,
+    f: float,
+    vmin: float,
+    vmax: float,
+    amplitudes: bool,
+    h_min: float = 1.0 / 8192,
+    max_solves: int = 160,
+    selection=None,
+    source_direction="vertical",
+    damped_solver="dense",
+    scores=None,
+):
     """Viscoelastic continuation of the trapped elastic modes along the pencil
     path A(s) = Ae + s (Ad - Ae), B(s) = Be + s (Bd - Be), s in [0, 1] (a linear
     interpolation of the matrices, not necessarily of every damping
@@ -581,22 +718,41 @@ def _solve_damped(sys_e: _System, sys_d: _System, f: float, vmin: float, vmax: f
     w = 2 * np.pi * f
     Ae, Be = sys_e.operator(w), -sys_e.K2
     Ad, Bd = sys_d.operator(w), -sys_d.K2
-    lam0, R, L, discarded, gap = selection if selection is not None else _elastic_selection(sys_e, f, vmin, vmax)
+    reduced = damped_solver in ("auto", "reduced")
+    lam0, R, L, discarded, gap = (
+        selection
+        if selection is not None
+        else _elastic_selection(sys_e, f, vmin, vmax, reduced=reduced)
+    )
     n = len(lam0)
-    diag = {"ramp_reuses": 0, "eig_solves": 0 if selection is not None else 1, "rejected_steps": 0, "max_ratio": 0.0, "n_elastic": n, "near_real_discarded": discarded}
+    diag = {
+        "ramp_reuses": 0,
+        "eig_solves": 0 if selection is not None else 1,
+        "rejected_steps": 0,
+        "max_ratio": 0.0,
+        "n_elastic": n,
+        "near_real_discarded": discarded,
+    }
     if n == 0:
-        return (np.zeros(0), ({s: np.zeros(0) for s in SENSORS} if amplitudes else None), np.zeros(0),
-                np.zeros(0, bool), diag)
+        return (
+            np.zeros(0),
+            ({s: np.zeros(0) for s in SENSORS} if amplitudes else None),
+            np.zeros(0),
+            np.zeros(0, bool),
+            diag,
+        )
     dA, dB = Ad - Ae, Bd - Be
-    Lc = np.conj(L)
-    slope = (np.sum(Lc * (dA @ R), 0) - lam0 * np.sum(Lc * (dB @ R), 0)) / np.sum(Lc * (Be @ R), 0)
+    slope = _predict_damped(lam0, R, L, discarded, gap, dA, dB, Be, damped_solver, scores)
     candidate = None
     reason = "near_real_discarded" if damped_solver == "sparse" and discarded else ""
     stages = 0
     if damped_solver == "sparse" and discarded == 0:
         from ._sparse_target import correct_target
+
         checkpoint("sparse_correction", frequency=float(f))
-        candidate, reason, stages = correct_target(Ad, Bd, lam0, lam0 + slope, R, L, gap, _equilibrate, Ae, Be)
+        candidate, reason, stages = correct_target(
+            Ad, Bd, lam0, lam0 + slope, R, L, gap, _equilibrate, Ae, Be
+        )
         if candidate is not None:
             pick, conf, ratio = _assign(candidate[0], lam0 + slope)
             if not conf.all() or not np.array_equal(pick, np.arange(n)):
@@ -607,15 +763,24 @@ def _solve_damped(sys_e: _System, sys_d: _System, f: float, vmin: float, vmax: f
     diag["sparse_used"] = int(candidate is not None)
     diag["sparse_fallback"] = int(damped_solver == "sparse" and candidate is None)
     if candidate is None:
-        lam_T, VRT, VLT = _eig(Ad, Bd, amplitudes)
+        solver = _reduced_eig if reduced else _eig
+        lam_T, VRT, VLT = solver(Ad, Bd, amplitudes or damped_solver == "auto")
         diag["eig_solves"] += 1
         pick, conf, ratio = _assign(lam_T, lam0 + slope)
     else:
         lam_T, VRT, VLT = candidate
+    if reduced and (discarded or not conf.all() or np.any(ratio > 0.25)):
+        from ._reduced import ReductionRejected
+
+        raise ReductionRejected("assignment")
+    if damped_solver == "auto":
+        from ._reduced import check_separation
+
+        check_separation(Ad, Bd, lam_T, VRT, VLT, pick, scores)
     resolved = np.ones(n, bool)
     if conf.all():
         diag["max_ratio"] = float(np.max(ratio))
-    else:                                               # adaptive continuation
+    else:  # adaptive continuation
         # A rejected trial can be revisited from a closer accepted point.
         # Its full eigenvalue spectrum depends only on the exact ramp fraction
         # for this one pencil. Assignment still uses the updated predictor.
@@ -623,10 +788,11 @@ def _solve_damped(sys_e: _System, sys_d: _System, f: float, vmin: float, vmax: f
         s, cur, h, n_trials = 0.0, lam0.copy(), 0.25, 0
         while s < 1.0 - 1e-12:
             checkpoint("continuation_step", frequency=float(f), fraction=float(s))
-            h = min(h, 1.0 - s); s_new = s + h
+            h = min(h, 1.0 - s)
+            s_new = s + h
             exhausted = n_trials >= max_solves  # preserve the original trial budget
             if exhausted:
-                h, s_new = 1.0 - s, 1.0                    # no more intermediate solves: finish on the target
+                h, s_new = 1.0 - s, 1.0  # no more intermediate solves: finish on the target
             if s_new >= 1.0 - 1e-12:
                 s_new, lam_s = 1.0, lam_T
             else:
@@ -675,21 +841,27 @@ class ElasticReference:
     checks that the elastic profile, mesh, frequencies and search band match
     the key and raises ValueError otherwise. Only the selected eigenpairs are
     stored (not the full spectrum)."""
+
     key: tuple
     system: _System
     selections: list
 
 
 def _search_band(profile: SeabedProfile, vmin_factor: Optional[float], vmax: Optional[float]):
-    if vmin_factor is not None and not (np.isfinite(vmin_factor) and vmin_factor > 0):
-        raise ValueError("vmin_factor must be positive and finite")
+    if vmin_factor is not None:
+        vmin_factor = _positive_scalar(vmin_factor, "vmin_factor")
     # No fixed physical speed cutoff by default: retain all resolved positive-k roots.
     factor = np.finfo(float).eps if vmin_factor is None else vmin_factor
-    vmin = factor * (min(profile.vs_min, profile.water.sound_speed) if profile.water is not None
-                          else profile.vs_min)
-    vmax = profile.halfspace.vs * (1.0 - 1e-8) if vmax is None else float(vmax)
+    vmin = factor * (
+        min(profile.vs_min, profile.water.sound_speed)
+        if profile.water is not None
+        else profile.vs_min
+    )
+    vmax = profile.halfspace.vs * (1.0 - 1e-8) if vmax is None else _positive_scalar(vmax, "vmax")
     if not (np.isfinite(vmax) and vmax > vmin):
-        raise ValueError(f"vmax ({vmax}) must be finite and exceed the lower search bound ({vmin:.6g})")
+        raise ValueError(
+            f"vmax ({vmax}) must be finite and exceed the lower search bound ({vmin:.6g})"
+        )
     return vmin, vmax
 
 
@@ -703,15 +875,31 @@ def _reference_key(profile, f, mesh, vmin, vmax, *, requested_vmax, damping=0.0)
 
 
 def _check_frequencies(frequencies) -> np.ndarray:
-    f = np.atleast_1d(np.asarray(list(frequencies), float))
-    if f.ndim != 1 or f.size == 0 or not np.all(np.isfinite(f)) or np.any(f <= 0):
+    # Check each original value before array coercion can turn True into
+    # 1 Hz or silently discard an imaginary part from a complex scalar.
+    try:
+        f = np.array([_positive_scalar(v, "frequencies") for v in frequencies], dtype=float)
+    except TypeError as exc:
+        raise ValueError(
+            "frequencies must be a non-empty 1-D array of positive finite values"
+        ) from exc
+    if not f.size:
         raise ValueError("frequencies must be a non-empty 1-D array of positive finite values")
     return f
 
 
 @controlled
-def elastic_reference(profile: SeabedProfile, frequencies: Iterable[float], mesh: Optional[MeshOptions] = None,
-                      vmin_factor: Optional[float] = None, vmax: Optional[float] = None, control=None, *, damping: float = 0.0, n_jobs: int = 1) -> ElasticReference:
+def elastic_reference(
+    profile: SeabedProfile,
+    frequencies: Iterable[float],
+    mesh: Optional[MeshOptions] = None,
+    vmin_factor: Optional[float] = None,
+    vmax: Optional[float] = None,
+    control=None,
+    *,
+    damping: float = 0.0,
+    n_jobs: int = 1,
+) -> ElasticReference:
     """Calculate reusable elastic eigenpairs for a model and mesh.
     
     Parameters
@@ -762,39 +950,49 @@ def elastic_reference(profile: SeabedProfile, frequencies: Iterable[float], mesh
     second code review; the complex target solve remains).
     """
     f = _check_frequencies(frequencies)
+    damping = _damping_ratio(damping)
     mesh = _resolve_mesh(profile, f, mesh)
     upper, geometry = _mesh_design(profile, f, mesh, damping)
-    requested_vmax=vmax
+    requested_vmax = vmax
     vmin, vmax = _search_band(profile, vmin_factor, vmax)
-    if isinstance(n_jobs,(bool,np.bool_)) or not isinstance(n_jobs,(int,np.integer)) or n_jobs<1:
+    if (
+        isinstance(n_jobs, (bool, np.bool_))
+        or not isinstance(n_jobs, (int, np.integer))
+        or n_jobs < 1
+    ):
         raise ValueError("n_jobs must be a positive integer")
-    varying=profile.frequency_dependent
-    if varying and (not np.isfinite(damping) or not 0 <= damping < .5):
-        raise ValueError("damping must be a finite ratio in [0, 0.5)")
+    varying = profile.frequency_dependent
     unique = list(dict.fromkeys(f))
     if varying:
+
         def resolve(fi):
-            resolved=profile.at_frequency(fi,damping)
-            lo,hi=_search_band(resolved,vmin_factor,requested_vmax)
-            return _assemble(resolved.elastic(),upper,mesh,geometry=geometry),lo,hi
-        first_system,lo0,hi0=resolve(unique[0])
+            resolved = profile.at_frequency(fi, damping)
+            lo, hi = _search_band(resolved, vmin_factor, requested_vmax)
+            return _assemble(resolved.elastic(), upper, mesh, geometry=geometry), lo, hi
+
+        first_system, lo0, hi0 = resolve(unique[0])
     else:
-        first_system=_assemble(profile.elastic(),upper,mesh,geometry=geometry)
+        first_system = _assemble(profile.elastic(), upper, mesh, geometry=geometry)
 
     def select(fi):
         if varying:
-            system,lo,hi=(first_system,lo0,hi0) if fi==unique[0] else resolve(fi)
+            system, lo, hi = (first_system, lo0, hi0) if fi == unique[0] else resolve(fi)
         else:
-            system,lo,hi=first_system,vmin,vmax
-        return _elastic_selection(system,fi,lo,hi)
+            system, lo, hi = first_system, vmin, vmax
+        return _elastic_selection(system, fi, lo, hi)
 
-    if n_jobs>1 and len(unique)>1:
+    if n_jobs > 1 and len(unique) > 1:
         with ThreadPoolExecutor(max_workers=int(n_jobs)) as pool:
-            selected=dict(zip(unique,pool.map(contextual_task(select),unique)))
+            selected = dict(zip(unique, pool.map(contextual_task(select), unique)))
     else:
-        selected={fi:select(fi) for fi in unique}
-    return ElasticReference(_reference_key(profile, f, mesh, vmin, vmax, requested_vmax=requested_vmax, damping=damping),
-                            first_system,[selected[fi] for fi in f])
+        selected = {fi: select(fi) for fi in unique}
+    return ElasticReference(
+        _reference_key(
+            profile, f, mesh, vmin, vmax, requested_vmax=requested_vmax, damping=damping
+        ),
+        first_system,
+        [selected[fi] for fi in f],
+    )
 
 
 def legacy_search_band(profile: SeabedProfile) -> dict:
@@ -804,6 +1002,91 @@ def legacy_search_band(profile: SeabedProfile) -> dict:
     modes up to 1e-8 below the half-space Vs, so mode counts and column indices
     can differ from 0.1.7 at some frequencies."""
     return {"vmin_factor": 0.7, "vmax": profile.halfspace.vs - 1.0}
+
+
+def _validate_mode_controls(
+    source_direction,
+    warn_weak_decay,
+    damped_solver,
+    frequencies,
+    damping,
+    vmin_factor,
+    n_jobs,
+    continuation_min_step,
+    continuation_max_solves,
+):
+    """Validate the solver and continuation controls before constructing a mesh."""
+    _check_psv_source(source_direction)
+    if not isinstance(warn_weak_decay, (bool, np.bool_)):
+        raise ValueError("warn_weak_decay must be True or False")
+    if damped_solver not in ("auto", "dense", "sparse", "reduced"):
+        raise ValueError("damped_solver must be auto, dense, sparse or reduced")
+    f = _check_frequencies(frequencies)
+    if vmin_factor is not None:
+        _positive_scalar(vmin_factor, "vmin_factor")
+    if (
+        not isinstance(n_jobs, (int, np.integer))
+        or isinstance(n_jobs, (bool, np.bool_))
+        or n_jobs < 1
+    ):
+        raise ValueError("n_jobs must be a positive integer")
+    continuation_min_step = _positive_scalar(continuation_min_step, "continuation_min_step")
+    if continuation_min_step > 1:
+        raise ValueError("continuation_min_step must be in (0, 1]")
+    continuation_max_solves = _integer_count(continuation_max_solves, "continuation_max_solves", 0)
+    return f, _damping_ratio(damping), continuation_min_step, continuation_max_solves
+
+
+def _solver_diagnostics(rows):
+    """Separate deliberate dense selection from a numerical rejection."""
+    used = np.array([r[-1].get("reduced_used", 0) for r in rows], int)
+    sparse = np.array([r[-1].get("sparse_used", 0) for r in rows], int)
+    return {
+        "solver_used": np.where(used, "reduced", np.where(sparse, "sparse", "dense")),
+        **{
+            key: np.array([r[-1].get(key, np.nan) for r in rows])
+            for key in ("coupling_ratio", "roundoff_gap_ratio")
+        },
+        "max_damping_used": np.array([r[-1]["max_damping_used"] for r in rows]),
+        "reduced_used": used,
+        "reduced_fallback_reason": np.array(
+            [r[-1].get("reduced_fallback_reason", "") for r in rows], dtype="U40"
+        ),
+    }
+
+
+def _assemble_mode_rows(f, res):
+    """Pad each frequency to the widest mode row and collect solver diagnostics."""
+    nm = max((len(r[0]) for r in res), default=0)
+    vel = np.full((len(f), nm), np.nan)
+    att = np.full((len(f), nm), np.nan)
+    trk = np.ones((len(f), nm), bool)
+    rank = np.full((len(f), nm), np.nan)
+    amp = {s: np.full((len(f), nm), np.nan) for s in SENSORS}
+    diag = {
+        k: np.zeros(len(f), int)
+        for k in ("eig_solves", "rejected_steps", "n_elastic", "n_failed", "near_real_discarded")
+    }
+    diag["max_ratio"] = np.zeros(len(f))
+    for i, (v, a, al, st, dg) in enumerate(res):
+        vel[i, : len(v)] = v
+        att[i, : len(v)] = al
+        trk[i, : len(v)] = st
+        rank[i, : len(v)] = np.arange(len(v))
+        for k_ in ("eig_solves", "rejected_steps", "n_elastic", "max_ratio", "near_real_discarded"):
+            diag[k_][i] = dg[k_]
+        diag["n_failed"][i] = int((~st).sum())
+        if a is not None:
+            for s in SENSORS:
+                amp[s][i, : len(v)] = a[s]
+    diag.update(_solver_diagnostics(res))
+    diag["sparse_fallback_reason"] = np.array(
+        [r[-1].get("sparse_fallback_reason", "") for r in res], dtype="U40"
+    )
+    for key in ("sparse_used", "sparse_fallback", "sparse_stages", "ramp_reuses"):
+        diag[key] = np.array([r[-1].get(key, 0) for r in res], int)
+    diag["effective_vmax_by_frequency"] = np.array([r[-1]["vmax"] for r in res])
+    return vel, att, trk, rank, amp, diag
 
 
 @controlled
@@ -822,7 +1105,7 @@ def compute_modes(
     continuation_max_solves: int = 160,
     control=None,
     source_direction: str = "vertical",
-    damped_solver: str = "dense",
+    damped_solver: str = "auto",
     warn_weak_decay: bool = True,
 ) -> ModalResult:
     """Calculate trapped P-SV modes on one specified depth mesh.
@@ -833,8 +1116,18 @@ def compute_modes(
         Warn once about modes with a half-space decay ratio below 0.65.
         This is a mesh sensitivity screen. Values are preserved in all cases.
         Set False for intermediate meshes with separate convergence checks.
-    damped_solver : {"dense", "sparse"}, optional
-        Default "dense" solves the complete damped spectrum. Experimental
+    damped_solver : {"auto", "dense", "sparse", "reduced"}, optional
+        Default "auto" screens damped trials by conditioning, modal
+        coupling and spectral separation at each frequency. Failures retry
+        with dense QZ. Elastic calculations remain dense. Inspect solver_used,
+        coupling_ratio, roundoff_gap_ratio and reduced_fallback_reason in
+        diagnostics. Missing scores mean a check was not reached or its
+        value was nonfinite. Explicit "reduced"
+        requests the guarded trial for any nonzero damping. It solves a
+        standard eigenproblem after factoring
+        the scaled coefficient of squared wavenumber. It retries uncertain
+        frequencies with dense QZ. See reduced_used and reduced_fallback_reason.
+        Explicit "dense" solves the complete damped spectrum. Experimental
         "sparse" corrects isolated elastic seeds by two-sided inverse iteration.
         Ambiguous frequencies revert to dense. Check sparse_used and
         sparse_fallback in diagnostics. sparse_fallback_reason records the
@@ -880,8 +1173,8 @@ def compute_modes(
         Default: 0.0.
         Nonnegative dimensionless fallback D for materials without explicit
         dp/ds. Per-material P/S ratios override it. Modal solvers default to 0;
-        synthesis requires explicit positive loss in every solid or a positive
-        scalar for solids without ratios.
+        synthesis requires explicit ratios or a scalar for unspecified solids.
+        Use zero for elastic material.
     strict : bool, optional
         Default: False.
         True raises on unresolved numerical failures; False returns explicit
@@ -909,57 +1202,99 @@ def compute_modes(
     ModalResult
         Phase velocity c=omega/Re(k) (m/s), attenuation alpha=Im(k) (Np/m), and optional sensor Hankel-coefficient magnitudes. Arrays have shape (nf, local rank); empty/unresolved slots are NaN.
     """
-    _check_psv_source(source_direction)
-    if not isinstance(warn_weak_decay, (bool, np.bool_)):
-        raise ValueError("warn_weak_decay must be True or False")
-    if damped_solver not in ("dense", "sparse"):
-        raise ValueError("damped_solver must be dense or sparse")
-    f = _check_frequencies(frequencies)
-    if not (np.isfinite(damping) and 0 <= damping < .5):
-        raise ValueError("damping must be a finite ratio in [0, 0.5)")
-    if vmin_factor is not None and not (np.isfinite(vmin_factor) and vmin_factor > 0):
-        raise ValueError("vmin_factor must be positive and finite")
-    if int(n_jobs) != n_jobs or n_jobs < 1:
-        raise ValueError("n_jobs must be a positive integer")
-    if not (np.isfinite(continuation_min_step) and 0 < continuation_min_step <= 1):
-        raise ValueError("continuation_min_step must be in (0, 1]")
-    if not (np.isfinite(float(continuation_max_solves)) and int(continuation_max_solves) == continuation_max_solves and continuation_max_solves >= 0):
-        raise ValueError("continuation_max_solves must be a non-negative integer")
-    continuation_max_solves = int(continuation_max_solves)
+    strict = _boolean(strict, "strict")
+    amplitudes = _boolean(amplitudes, "amplitudes")
+    f, damping, continuation_min_step, continuation_max_solves = _validate_mode_controls(
+        source_direction,
+        warn_weak_decay,
+        damped_solver,
+        frequencies,
+        damping,
+        vmin_factor,
+        n_jobs,
+        continuation_min_step,
+        continuation_max_solves,
+    )
     damped = profile.max_damping(damping) > 0
     mesh = _resolve_mesh(profile, f, mesh)
     upper, geometry = _mesh_design(profile, f, mesh, damping)
     varying = profile.frequency_dependent and damped
     requested_vmax = vmax
     vmin, vmax = _search_band(profile, vmin_factor, vmax)
-    sys_ = None if varying else _assemble(profile if damped else profile.elastic(), upper, mesh, damping if damped else 0.0, geometry=geometry)
+    sys_ = (
+        None
+        if varying
+        else _assemble(
+            profile if damped else profile.elastic(),
+            upper,
+            mesh,
+            damping if damped else 0.0,
+            geometry=geometry,
+        )
+    )
     selections = [None] * len(f)
     if damped:
         if reference is not None:
-            if reference.key != _reference_key(profile, f, mesh, vmin, vmax, requested_vmax=requested_vmax, damping=damping):
-                raise ValueError("reference does not match this profile's elastic part, mesh, frequencies or search band")
+            if reference.key != _reference_key(
+                profile, f, mesh, vmin, vmax, requested_vmax=requested_vmax, damping=damping
+            ):
+                raise ValueError(
+                    "reference does not match this profile's elastic part, mesh, frequencies or search band"
+                )
             sys_e, selections = reference.system, reference.selections
         else:
-            sys_e = None if varying else _assemble(profile.elastic(), upper, mesh, geometry=geometry)
+            sys_e = (
+                None if varying else _assemble(profile.elastic(), upper, mesh, geometry=geometry)
+            )
 
     def task(i):
-        checkpoint("frequency_started", frequency=float(f[i]), index=unique_position[i], count=len(indices), input_index=int(i), requested_rows=len(f))
-        local_system=sys_; local_elastic=sys_e if damped else None
-        local_min,local_max=vmin,vmax
+        checkpoint(
+            "frequency_started",
+            frequency=float(f[i]),
+            index=unique_position[i],
+            count=len(indices),
+            input_index=int(i),
+            requested_rows=len(f),
+        )
+        local_system = sys_
+        local_elastic = sys_e if damped else None
+        local_min, local_max = vmin, vmax
         if varying:
-            resolved=profile.at_frequency(float(f[i]),damping)
-            local_system=_assemble(resolved,upper,mesh,damping, geometry=geometry)
-            local_elastic=_assemble(resolved.elastic(),upper,mesh, geometry=geometry)
-            local_min,local_max=_search_band(resolved,vmin_factor,requested_vmax)
+            resolved = profile.at_frequency(float(f[i]), damping)
+            local_system = _assemble(resolved, upper, mesh, damping, geometry=geometry)
+            local_elastic = _assemble(resolved.elastic(), upper, mesh, geometry=geometry)
+            local_min, local_max = _search_band(resolved, vmin_factor, requested_vmax)
+        # at_frequency has already applied material overrides and the
+        # Kelvin-Voigt frequency ratio. Never clip or change the material.
+        loss = (resolved if varying else profile).max_damping(damping)
         if damped:
-            value = _solve_damped(local_elastic, local_system, f[i], local_min, local_max, amplitudes, selection=selections[i], source_direction=source_direction,
-                                  h_min=continuation_min_step, max_solves=continuation_max_solves, damped_solver=damped_solver)
+            value = _solve_with_fallback(
+                local_elastic,
+                local_system,
+                f[i],
+                local_min,
+                local_max,
+                amplitudes,
+                selection=selections[i],
+                source_direction=source_direction,
+                h_min=continuation_min_step,
+                max_solves=continuation_max_solves,
+                damped_solver=damped_solver,
+            )
         else:
             value = _solve_one(sys_, f[i], vmin, vmax, amplitudes, source_direction)
+        value[-1]["max_damping_used"] = loss
         value[-1]["vmax"] = local_max
         if varying:
             value[-1]["n_dof"] = local_system.K2.shape[0]
-        checkpoint("frequency_finished", frequency=float(f[i]), index=unique_position[i], count=len(indices), input_index=int(i), requested_rows=len(f))
+        checkpoint(
+            "frequency_finished",
+            frequency=float(f[i]),
+            index=unique_position[i],
+            count=len(indices),
+            input_index=int(i),
+            requested_rows=len(f),
+        )
         return value
 
     # Each distinct frequency has the same mesh and physical inputs. Solve it
@@ -976,49 +1311,50 @@ def compute_modes(
         unique_results = [task(i) for i in indices]
     by_frequency = dict(zip(first, unique_results))
     res = [by_frequency[float(fi)] for fi in f]
-    nm = max((len(r[0]) for r in res), default=0)
-    vel = np.full((len(f), nm), np.nan)
-    att = np.full((len(f), nm), np.nan)
-    trk = np.ones((len(f), nm), bool)
-    rank = np.full((len(f), nm), np.nan)
-    amp = {s: np.full((len(f), nm), np.nan) for s in SENSORS}
-    diag = {k: np.zeros(len(f), int) for k in ("eig_solves", "rejected_steps", "n_elastic", "n_failed", "near_real_discarded")}
-    diag["max_ratio"] = np.zeros(len(f))
-    for i, (v, a, al, st, dg) in enumerate(res):
-        vel[i, :len(v)] = v
-        att[i, :len(v)] = al
-        trk[i, :len(v)] = st
-        rank[i, :len(v)] = np.arange(len(v))
-        for k_ in ("eig_solves", "rejected_steps", "n_elastic", "max_ratio", "near_real_discarded"):
-            diag[k_][i] = dg[k_]
-        diag["n_failed"][i] = int((~st).sum())
-        if a is not None:
-            for s in SENSORS:
-                amp[s][i, :len(v)] = a[s]
-    diag["sparse_fallback_reason"] = np.array([r[-1].get("sparse_fallback_reason", "") for r in res], dtype="U40")
-    for key in ("sparse_used", "sparse_fallback", "sparse_stages", "ramp_reuses"):
-        diag[key] = np.array([r[-1].get(key, 0) for r in res], int)
-    diag["effective_vmax_by_frequency"] = np.array([r[-1]["vmax"] for r in res])
+    vel, att, trk, rank, amp, diag = _assemble_mode_rows(f, res)
     diag["mesh"] = mesh
     diag["mesh_design_frequency_hz"] = upper
     diag["n_dof"] = 0 if varying else sys_.K2.shape[0]
     if varying:
-        diag["n_dof_by_frequency"]=np.array([r[-1]['n_dof'] for r in res],int)
-        diag["n_dof"]=int(diag["n_dof_by_frequency"].max())
+        diag["n_dof_by_frequency"] = np.array([r[-1]["n_dof"] for r in res], int)
+        diag["n_dof"] = int(diag["n_dof_by_frequency"].max())
     if strict and diag["n_failed"].any():
         bad = f[diag["n_failed"] > 0]
-        raise RuntimeError(f"damped mode continuation unresolved at {len(bad)} frequencies (first: {bad[:5]} Hz)")
+        raise RuntimeError(
+            f"damped mode continuation unresolved at {len(bad)} frequencies (first: {bad[:5]} Hz)"
+        )
     if not amplitudes:
         amp = {}
-    result = ModalResult(f, vel, amp, profile, n_dof=diag["n_dof"], attenuation=att, tracking_ok=trk,
-                       elastic_rank=rank, diagnostics=diag,
-                       run_metadata=build_run_metadata(profile,"compute_modes",damping=float(damping),source_direction=source_direction,
-                           vmin_factor=vmin_factor,vmax=requested_vmax,
-                           effective_vmax_by_frequency=diag["effective_vmax_by_frequency"].tolist(),
-                           amplitudes=bool(amplitudes),n_jobs=int(n_jobs),
-                           strict=bool(strict),mesh=mesh,damped_solver=damped_solver,continuation_min_step=float(continuation_min_step),
-                           continuation_max_solves=continuation_max_solves,elastic_reference_used=reference is not None,
-                           unique_frequency_count=len(first),requested_frequency_count=len(f)))
+    result = ModalResult(
+        f,
+        vel,
+        amp,
+        profile,
+        n_dof=diag["n_dof"],
+        attenuation=att,
+        tracking_ok=trk,
+        elastic_rank=rank,
+        diagnostics=diag,
+        run_metadata=build_run_metadata(
+            profile,
+            "compute_modes",
+            damping=float(damping),
+            source_direction=source_direction,
+            vmin_factor=vmin_factor,
+            vmax=requested_vmax,
+            effective_vmax_by_frequency=diag["effective_vmax_by_frequency"].tolist(),
+            amplitudes=bool(amplitudes),
+            n_jobs=int(n_jobs),
+            strict=bool(strict),
+            mesh=mesh,
+            damped_solver=damped_solver,
+            continuation_min_step=float(continuation_min_step),
+            continuation_max_solves=continuation_max_solves,
+            elastic_reference_used=reference is not None,
+            unique_frequency_count=len(first),
+            requested_frequency_count=len(f),
+        ),
+    )
     if warn_weak_decay:
         weak = result.weakly_decaying()
         if weak.any():
@@ -1029,14 +1365,22 @@ def compute_modes(
                 "Phase velocity and attenuation may depend on the mesh. "
                 "Inspect result.weakly_decaying() and verify with compute_modes_auto "
                 "or a finer mesh. Values have been retained.",
-                UserWarning, stacklevel=3,
+                UserWarning,
+                stacklevel=3,
             )
     return result
 
 
 @controlled
-def convergence_check(profile: SeabedProfile, frequencies: Iterable[float], mesh: Optional[MeshOptions] = None,
-                      damping: float = 0.0, vmin_factor: Optional[float] = None, vmax: Optional[float] = None, control=None) -> dict:
+def convergence_check(
+    profile: SeabedProfile,
+    frequencies: Iterable[float],
+    mesh: Optional[MeshOptions] = None,
+    damping: float = 0.0,
+    vmin_factor: Optional[float] = None,
+    vmax: Optional[float] = None,
+    control=None,
+) -> dict:
     """Compare separate solid, water and half-space mesh refinements.
     
     Parameters
@@ -1059,8 +1403,8 @@ def convergence_check(profile: SeabedProfile, frequencies: Iterable[float], mesh
         Default: 0.0.
         Nonnegative dimensionless fallback D for materials without explicit
         dp/ds. Per-material P/S ratios override it. Modal solvers default to 0;
-        synthesis requires explicit positive loss in every solid or a positive
-        scalar for solids without ratios.
+        synthesis requires explicit ratios or a scalar for unspecified solids.
+        Use zero for elastic material.
     vmin_factor : float or None, optional
         Default: None.
         Optional positive lower elastic-search speed factor relative to min(Vs,
@@ -1107,16 +1451,35 @@ def convergence_check(profile: SeabedProfile, frequencies: Iterable[float], mesh
     error in nepers).
     """
     from scipy.optimize import linear_sum_assignment
+
     f = _check_frequencies(frequencies)
     nf = len(f)
     mesh = _resolve_mesh(profile, f, mesh)
-    base = compute_modes(profile, f, mesh, vmin_factor, vmax, amplitudes=False, damping=damping)
-    out = {"frequency": f, "base": {"n_dof": base.n_dof, "n_elastic": base.diagnostics["n_elastic"].copy(),
-                                        "n_failed": base.diagnostics["n_failed"].copy()}}
+    base = compute_modes(
+        profile,
+        f,
+        mesh,
+        vmin_factor,
+        vmax,
+        amplitudes=False,
+        damping=damping,
+        damped_solver="dense",
+    )
+    out = {
+        "frequency": f,
+        "base": {
+            "n_dof": base.n_dof,
+            "n_elastic": base.diagnostics["n_elastic"].copy(),
+            "n_failed": base.diagnostics["n_failed"].copy(),
+        },
+    }
     epw_w = mesh.water_elements_per_wavelength or mesh.elements_per_wavelength
     variants = {
-        "elements_x1.5": replace(mesh, elements_per_wavelength=1.5 * mesh.elements_per_wavelength,
-                                 water_elements_per_wavelength=1.5 * epw_w),
+        "elements_x1.5": replace(
+            mesh,
+            elements_per_wavelength=1.5 * mesh.elements_per_wavelength,
+            water_elements_per_wavelength=1.5 * epw_w,
+        ),
         "water_elements_x2": replace(mesh, water_elements_per_wavelength=2.0 * epw_w),
         "pml_first_length_half": replace(mesh, pml_first_length=0.5 * mesh.pml_first_length),
         "n_pml_plus4": replace(mesh, n_pml=mesh.n_pml + 4),
@@ -1127,12 +1490,22 @@ def convergence_check(profile: SeabedProfile, frequencies: Iterable[float], mesh
     for name, opt in variants.items():
         if name == "water_elements_x2" and profile.water is None:
             continue
-        r = compute_modes(profile, f, opt, vmin_factor, vmax, amplitudes=False, damping=damping)
+        r = compute_modes(
+            profile,
+            f,
+            opt,
+            vmin_factor,
+            vmax,
+            amplitudes=False,
+            damping=damping,
+            damped_solver="dense",
+        )
         kv = r.complex_wavenumber
         e_re, e_im, e_abs = (np.full(nf, np.nan) for _ in range(3))
         compared, unmatched, extra = (np.zeros(nf, int) for _ in range(3))
         for i in range(nf):
-            a = kb[i][np.isfinite(kb[i])]; b = kv[i][np.isfinite(kv[i])]
+            a = kb[i][np.isfinite(kb[i])]
+            b = kv[i][np.isfinite(kv[i])]
             if len(a) == 0 or len(b) == 0:
                 unmatched[i], extra[i] = len(a), len(b)
                 continue
@@ -1149,9 +1522,19 @@ def convergence_check(profile: SeabedProfile, frequencies: Iterable[float], mesh
                 e_abs[i] = float(np.max(np.abs(bb.imag - aa.imag)))
         n_failed = r.diagnostics["n_failed"].copy()
         mx = lambda a: float(np.nanmax(a)) if np.isfinite(a).any() else np.nan
-        out[name] = {"n_dof": r.n_dof, "max_rel_kr": e_re, "max_rel_alpha_over_k": e_im, "max_abs_alpha": e_abs,
-                         "compared": compared, "unmatched": unmatched, "extra": extra, "n_failed": n_failed,
-                         "max_rel_kr_all": mx(e_re), "max_rel_alpha_over_k_all": mx(e_im), "max_abs_alpha_all": mx(e_abs)}
+        out[name] = {
+            "n_dof": r.n_dof,
+            "max_rel_kr": e_re,
+            "max_rel_alpha_over_k": e_im,
+            "max_abs_alpha": e_abs,
+            "compared": compared,
+            "unmatched": unmatched,
+            "extra": extra,
+            "n_failed": n_failed,
+            "max_rel_kr_all": mx(e_re),
+            "max_rel_alpha_over_k_all": mx(e_im),
+            "max_abs_alpha_all": mx(e_abs),
+        }
         ok_all &= bool(n_failed.sum() == 0 and unmatched.sum() == 0)
         total_compared += int(compared.sum())
     out["valid"] = bool(ok_all and total_compared > 0)
@@ -1160,4 +1543,3 @@ def convergence_check(profile: SeabedProfile, frequencies: Iterable[float], mesh
     elif not ok_all:
         out["reason"] = "failed continuations or unmatched base modes; see n_failed and unmatched"
     return out
-
