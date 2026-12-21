@@ -17,33 +17,35 @@
 
 **SRipple 0.6.0** · [User guide](https://www.aserabbas.com/software/sripple/) · [Buried waveform checks](verification/DEPTH_CHECKS.md) · [Methods and references](METHODS.md)
 
-Use **Synthetic Simulation** to predict what a sensor records on land, in water or below the ground or seabed. Use **Wavefield Decomposition** to see how guided waves and body waves combine in vertical motion at the ground surface or seabed. Both notebooks use the same installation.
+SRipple simulates seismic waveforms on land and offshore. Two interactive notebooks let you model what a sensor records and explore which waves contribute to the motion.
 
 ## Run the example
 
-Preview the [simulated records](docs/Preview.html) or the [wavefield contributions](docs/Decomposition-preview.html) before running either notebook.
-
-Open a terminal in your working folder and run both commands in the same Python environment.
+**1. Install SRipple.** You need Python 3.9 or later. Open a terminal or Anaconda Prompt in your project folder and run
 
 ```sh
-python -m pip install --upgrade sripple
+python -m pip install sripple
+```
+
+**2. Open a notebook.** Start with **Synthetic Simulation** to generate waveforms for an example soil profile. In the same terminal, run
+
+```sh
 sripple notebook
 ```
 
-For the second notebook, run `sripple notebook decomposition`. Each command creates a new copy. Reopen your edited copy to continue working. After an upgrade, make fresh copies for the new version.
+For **Wavefield Decomposition**, use the following command instead. This notebook shows how surface waves and body waves combine at the ground surface or seabed.
 
-The default installation includes NumPy and SciPy for calculations, JupyterLab, IPython and ipykernel for the notebooks, Matplotlib for figures, disba for dispersion comparisons and ObsPy for waveform formats. These dependencies also install for Python-only use. The notebook and export extras are compatibility names. Use <code>python -m pip install ".[test]"</code> to add the test runner. The period selects the extracted source folder containing `pyproject.toml`.
+```sh
+sripple notebook decomposition
+```
 
-| What you want to do | Terminal command |
-|---|---|
-| Simulate records on land or at the seabed, at depth, or in water | `sripple notebook` |
-| Separate vertical motion on land or at the seabed | `sripple notebook decomposition` |
+**3. Run the example.** The notebook opens in JupyterLab in your browser. Select **Run → Run All Cells** to see the example plots. Then change the soil layers or water depth and run all cells again.
 
-Each launch creates a new editable notebook in your current folder and opens it in JupyterLab. SRipple numbers the copy if the name is already taken. Reopen an existing notebook to resume your work. To save a copy without opening JupyterLab, append `--copy-only`. Choose an existing folder with `--directory "My project"`. If the terminal cannot find the command, use `python -m sripple notebook decomposition` or `python -m sripple notebook`.
+SRipple saves a new notebook in your project folder each time you launch an example. To continue working later, reopen your saved notebook in JupyterLab.
 
-Check that `python -m sripple --version` prints **SRipple 0.6.0**. In JupyterLab, select the kernel for that environment and choose **Restart Kernel and Run All Cells**. If JupyterLab opens the file browser, select the file whose full path the command printed.
+[Preview Synthetic Simulation](https://www.aserabbas.com/software/sripple/docs/Preview.html) · [Preview Wavefield Decomposition](https://www.aserabbas.com/software/sripple/docs/Decomposition-preview.html)
 
-**If the notebook cannot find SRipple**, check the selected kernel first. In a temporary cell, run `import sys; print(sys.executable)` to see which Python it uses. Select the environment where you installed this build and restart the kernel before running the remaining cells.
+## Explore the examples
 
 ### Elastic waveforms
 
@@ -84,9 +86,19 @@ Use `damped_solver="dense"` for reference calculations. Explicit `"reduced"` and
 
 For 0.6.0, see the [buried vertical-force comparison](verification/DEPTH_CHECKS.md) and the [thin-layer benchmark](verification/thin_layer_reference.py). The buried comparison checks vertical displacement with Kelvin–Voigt damping on land and under water.
 
-[Archived EDT and SPECFEM2D comparisons (0.5.2 only)](https://github.com/AserAbbas/SRipple/blob/36278b2f642821c71115fb357169ca248c27e208/verification/WAVEFORMS.md) show results from the earlier solver. Version 0.6.0 changes the treatment of undamped media and thin layers at long wavelengths. Recalculate those cases with 0.6.0.
+[Compare SRipple 0.6.0 with EDT and SPECFEM2D](https://www.aserabbas.com/software/sripple/verification/WAVEFORMS.html). The five examples use matching material damping on land and zero material damping at the seabed.
 
-## Check the installation
+## Help opening a notebook
+
+- **Terminal cannot find `sripple`**. Run `python -m sripple notebook` or `python -m sripple notebook decomposition`.
+- **JupyterLab shows a file list**. Open the notebook named in the terminal.
+- **Notebook cannot import SRipple**. Select the Python environment where you installed SRipple under **Kernel → Change Kernel**, then run all cells again.
+
+To check your installation, run `python -m sripple --version`. For this release it prints **SRipple 0.6.0**.
+
+For additional launch options, run `sripple notebook --help`.
+
+## Optional checks for developers
 
 ### Run the optional notebook check
 

@@ -2,7 +2,7 @@
 
 [Open the notebook](../examples/synthetic_simulation.ipynb) · [Preview the results](Preview.html) · [Installation](../README.md#run-the-example)
 
-Install with `python -m pip install --upgrade sripple`. Run `sripple notebook` for this example. See [depth examples](../DEPTH.md) and [Wavefield Decomposition](DECOMPOSITION.md) for the other workflows. Start with **Restart Kernel and Run All Cells**. Review the profile, geometry and source before interpreting the traces and dispersion image.
+Install with `python -m pip install sripple`. Run `sripple notebook` for this example. See [depth examples](../DEPTH.md) and [Wavefield Decomposition](DECOMPOSITION.md) for the other workflows. Select **Run → Run All Cells**. Review the profile, geometry and source before interpreting the traces and dispersion image.
 
 [Input and output controls](NOTEBOOK_FUNCTIONS.md) · [Simulation notes](SIMULATION_NOTES.md) · [Export waveforms](../WAVEFORM_EXPORT.md)
 
