@@ -13,7 +13,7 @@ The percentages compare the full records. Smaller values mean closer agreement.
 
 ## Land · EDT
 
-SRipple uses the damping ratios in the [EDT](https://bwk.kuleuven.be/bwm/edt) files provided by Mojgan Gharakhanlou.
+SRipple and [EDT](https://bwk.kuleuven.be/bwm/edt) use the same damping ratios.
 
 [![Normally dispersive soil. Surface receivers R04, R10 and R16 at 8, 20 and 32 m.](land-nd.png)](land-nd.png)
 
