@@ -19,7 +19,7 @@
 
 Simulate seismic records for a point force acting on layered ground, with or without an overlying water layer. The [Synthetic Simulation notebook](examples/synthetic_simulation.ipynb) shows how the source, soil and receiver positions affect the motion recorded across an array.
 
-[User guide](https://www.aserabbas.com/software/sripple/) · [Example settings](docs/NOTEBOOK_FUNCTIONS.md) · [Methods and references](METHODS.md) · [License and citation](#license-and-citation)
+[User guide](https://www.aserabbas.com/software/sripple/) · [Waveform comparisons](verification/WAVEFORMS.md) · [Example settings](docs/NOTEBOOK_FUNCTIONS.md) · [Methods and references](METHODS.md) · [License and citation](#license-and-citation)
 
 In Step 1, edit the layers, half-space and water depth directly. Set `WATER_DEPTH_M = None` for land or `LAYERS = []` for a uniform half-space. [Model setup and controls](docs/README.md)
 

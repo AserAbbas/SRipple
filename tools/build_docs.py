@@ -16,6 +16,10 @@ def stage(source):
     for name in [
         "DAMPING_MODELS.md", "RADIAL_SOURCE.md", "METHODS.md", "WAVEFORM_EXPORT.md",
         "LICENSE.txt", "CITATION.cff", "CITATION.bib", "examples/synthetic_simulation.ipynb",
+        "verification/WAVEFORMS.md", "verification/SRipple-waveforms.pdf",
+        "verification/land-nd.png", "verification/land-id.png",
+        "verification/seabed-soft.png", "verification/seabed-stiff.png",
+        "verification/seabed-id.png",
         "verification/compare_material_laws.py", "verification/damping_models.csv",
         "verification/damping_models.png", "docs/Preview.html", "docs/LOVE_AND_TRANSVERSE.md",
         "docs/NOTEBOOK_FUNCTIONS.md", "docs/SIMULATION_NOTES.md",

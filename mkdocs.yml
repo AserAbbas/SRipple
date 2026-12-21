@@ -36,6 +36,7 @@ nav:
       - Set up a model: docs/index.md
       - Notebook controls: docs/NOTEBOOK_FUNCTIONS.md
       - Export waveforms: WAVEFORM_EXPORT.md
+  - Waveform comparisons: verification/WAVEFORMS.md
   - Wave propagation:
       - Source and receiver conventions: docs/SIMULATION_NOTES.md
       - Material damping: DAMPING_MODELS.md
