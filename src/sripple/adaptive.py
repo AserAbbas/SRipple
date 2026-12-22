@@ -243,7 +243,14 @@ def _variants(mesh: MeshOptions, water: bool) -> dict[str, MeshOptions]:
     first = 0.5 * mesh.pml_first_length
     growth = 1.0 + 0.5 * (mesh.pml_growth - 1.0)
     variants = {
-        "solid": replace(mesh, elements_per_wavelength=1.5 * mesh.elements_per_wavelength),
+        # A wavelength-based cap alone leaves thin layers unchanged. Increase
+        # the minimum number in *each* finite layer, including thin layers
+        # embedded in an otherwise well-resolved profile.
+        "solid": replace(
+            mesh,
+            elements_per_wavelength=1.5 * mesh.elements_per_wavelength,
+            min_elements_per_layer=(3 * mesh.min_elements_per_layer + 1) // 2,
+        ),
         "halfspace_first": replace(
             mesh, pml_first_length=first, n_pml=_pml_count(depth, first, mesh.pml_growth)
         ),
@@ -253,7 +260,11 @@ def _variants(mesh: MeshOptions, water: bool) -> dict[str, MeshOptions]:
         "halfspace_depth": replace(mesh, n_pml=mesh.n_pml + 4),
     }
     if water:
-        variants["water"] = replace(mesh, water_elements_per_wavelength=2.0 * wpw)
+        variants["water"] = replace(
+            mesh,
+            water_elements_per_wavelength=2.0 * wpw,
+            min_water_elements=2 * mesh.min_water_elements,
+        )
     return variants
 
 
@@ -264,8 +275,10 @@ def _combine(mesh: MeshOptions, names, variants) -> MeshOptions:
         other = variants[name]
         if name == "solid":
             changes["elements_per_wavelength"] = other.elements_per_wavelength
+            changes["min_elements_per_layer"] = other.min_elements_per_layer
         elif name == "water":
             changes["water_elements_per_wavelength"] = other.water_elements_per_wavelength
+            changes["min_water_elements"] = other.min_water_elements
         elif name == "halfspace_first":
             changes["pml_first_length"] = other.pml_first_length
         elif name == "halfspace_growth":
@@ -735,8 +748,10 @@ def compute_modes_auto(
     Calculate trapped modes and require empirical discretization agreement.
 
     Independent solid, water and half-space checks plus a combined refinement
-    must pass. Failure raises AccuracyError (its result is an unverified
-    approximation); strict=False returns that approximation with explicit flags.
+    must pass. Solid and water trials also increase the minimum number of
+    elements across each finite layer to challenge single-element models.
+    Failure raises AccuracyError with an unverified approximation when available.
+    With strict=False the approximation carries explicit flags.
     Agreement is evidence of convergence, not proof of mode completeness.
     Empty mode sets cannot certify physical absence. Physics remains isotropic
     elastic/viscoelastic layered solids, optional lossless water, and trapped

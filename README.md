@@ -15,7 +15,7 @@
 [![Codacy code quality](https://app.codacy.com/project/badge/Grade/d22f445cd6d4461d8562774ef2eb9957?branch=main)](https://app.codacy.com/gh/AserAbbas/SRipple/dashboard)
 [![Codecov](https://codecov.io/gh/AserAbbas/SRipple/branch/main/graph/badge.svg)](https://app.codecov.io/gh/AserAbbas/SRipple)
 
-**SRipple 0.6.0** · [User guide](https://www.aserabbas.com/software/sripple/) · [Buried waveform checks](verification/DEPTH_CHECKS.md) · [Methods and references](METHODS.md)
+**SRipple 0.6.1** · [User guide](https://www.aserabbas.com/software/sripple/) · [Buried waveform checks](verification/DEPTH_CHECKS.md) · [Methods and references](METHODS.md)
 
 SRipple simulates seismic waveforms on land and offshore. Two interactive notebooks let you model what a sensor records and explore which waves contribute to the motion.
 
@@ -84,7 +84,7 @@ Use `damped_solver="dense"` for reference calculations. Explicit `"reduced"` and
 
 ## Waveform verification
 
-For 0.6.0, see the [buried vertical-force comparison](verification/DEPTH_CHECKS.md) and the [thin-layer benchmark](verification/thin_layer_reference.py). The buried comparison checks vertical displacement with Kelvin–Voigt damping on land and under water.
+For the 0.6.0 benchmarks, see the [buried vertical-force comparison](verification/DEPTH_CHECKS.md) and the [thin-layer benchmark](verification/thin_layer_reference.py). The buried comparison checks vertical displacement with Kelvin–Voigt damping on land and under water.
 
 [Compare SRipple 0.6.0 with EDT and SPECFEM2D](https://www.aserabbas.com/software/sripple/verification/WAVEFORMS.html). The five examples use matching material damping on land and zero material damping at the seabed.
 
@@ -94,7 +94,7 @@ For 0.6.0, see the [buried vertical-force comparison](verification/DEPTH_CHECKS.
 - **JupyterLab shows a file list**. Open the notebook named in the terminal.
 - **Notebook cannot import SRipple**. Select the Python environment where you installed SRipple under **Kernel → Change Kernel**, then run all cells again.
 
-To check your installation, run `python -m sripple --version`. For this release it prints **SRipple 0.6.0**.
+To check your installation, run `python -m sripple --version`. For this release it prints **SRipple 0.6.1**.
 
 For additional launch options, run `sripple notebook --help`.
 
@@ -155,7 +155,7 @@ If you share the software, preserve the applicable notices and follow the GPL re
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.6.0) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
+> Abbas, Aser (2026). *SRipple* (Version 0.6.1) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 [CITATION.cff](CITATION.cff) · [BibTeX](CITATION.bib). 
 

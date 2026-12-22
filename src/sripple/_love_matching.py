@@ -299,6 +299,8 @@ def continue_modes(profile, w, damping, seeds, options, step_factor=1.0):
     minimum = 1.0
     derivatives = None
     while fraction < 1:
+        if accepted + retried >= options.max_continuation_steps:
+            raise ValueError("SH continuation work limit exceeded")
         checkpoint("love_continuation", loss_fraction=fraction)
         trial = min(step, 1 - fraction)
         if derivatives is None:
@@ -346,8 +348,6 @@ def continue_modes(profile, w, damping, seeds, options, step_factor=1.0):
         accepted += 1
         minimum = min(minimum, trial)
         derivatives = None
-        if accepted + retried > options.max_continuation_steps:
-            raise ValueError("SH continuation work limit exceeded")
         step = min(options.continuation_step * step_factor, trial * 1.5)
     return qs, {
         "accepted_steps": accepted,

@@ -22,7 +22,7 @@ from scipy.special import j0
 
 from . import _waveform_checks as checks_wave
 from .control import _solve_frequency, checkpoint, controlled
-from .profile import SeabedProfile, complex_speeds
+from .profile import SeabedProfile, _boolean, _damping_ratio, complex_speeds
 
 __all__ = [
     "seabed_impedance",
@@ -138,9 +138,50 @@ def _round_trip(reflection, decay, change):
     return result
 
 
-def _require_real(k, name: str) -> None:
+def _real_wavenumbers(k, name):
     if np.iscomplexobj(k):
         raise TypeError(f"{name}: k must be real (complex wavenumbers are not supported here)")
+    values = np.atleast_1d(checks_wave.real_coordinates(k, "wavenumbers"))
+    if values.ndim != 1 or not values.size or not np.isfinite(values).all():
+        raise ValueError(f"{name}: supply a nonempty vector of finite real wavenumbers.")
+    return values
+
+
+def _critical_mask(layers, k, w, damping):
+    """Locate elastic P or S thresholds without changing the wavenumbers."""
+    mask = np.zeros(k.shape, bool)
+    for layer in layers:
+        for speed in _complex_speeds(layer, damping):
+            if np.imag(speed) == 0:
+                critical = w / np.real(speed)
+                mask |= np.abs(np.abs(k) - critical) <= 1e-10 * critical
+    return mask
+
+
+def _critical_impedance(profile, k, w, damping):
+    """Use the regular layer basis only at a coalescing pair of columns."""
+    from . import continuum, depth
+
+    Z, _ = depth._halfspace(profile.halfspace, k, w, damping)
+    scale = profile.halfspace.density * profile.halfspace.vs * w
+    rhs = np.vstack((np.eye(2), np.zeros((2, 2))))
+    for layer in reversed(profile.layers):
+        special = _critical_mask((layer,), k, w, damping)
+        if not special.all():
+            ordinary = ~special
+            Z[ordinary], _, _, _ = depth._advance(
+                layer, layer.thickness, Z[ordinary], None, k[ordinary], w, damping, False
+            )
+        for i in np.flatnonzero(special):
+            # At q=0 the two exponentials coincide. continuum._layer_fields
+            # replaces them by cosh(q*z) and sinh(q*z)/q, with limit z.
+            # Impose unit top displacements and bottom traction = Z u.
+            # Preserve the half-space threshold at the exact requested k.
+            data = continuum._layer_data(layer, k[i], w, scale, damping)
+            top, bottom = continuum._layer_fields(data, [0.0, layer.thickness])
+            system = np.vstack((top[:2], bottom[2:] - (Z[i] / scale) @ bottom[:2]))
+            Z[i] = scale * top[2:] @ np.linalg.solve(system, rhs)
+    return Z
 
 
 def _complex_speeds(m, damping: float):
@@ -165,39 +206,28 @@ def seabed_impedance(
     ``max_step`` is accepted for compatibility and no longer used (versions up
     to 0.1.3 used 0.25 m sub-steps with growing exponentials). ``k`` must be
     real; complex k is rejected rather than silently projected."""
+    w = checks_wave.positive_scalar(w, "w")
+    damping = _damping_ratio(damping)
     profile = profile.at_frequency(w / (2 * np.pi), damping)
-    _require_real(k, "seabed_impedance")
-    k = np.atleast_1d(np.asarray(k, float)).copy()
+    k = _real_wavenumbers(k, "seabed_impedance")
     # The raw P/S columns become nearly parallel in the evanescent tail.
     # Reuse the rationalized impedance and conditioned layers there. Reflect
     # negative real k using even diagonal and odd off-diagonal entries.
-    if w != 0:
-        threshold = min(
-            16 * abs(w / _complex_speeds(m, damping)[1])
-            for m in (*profile.layers, profile.halfspace)
-        )
-        high = np.abs(k) > threshold
-        if np.any(high):
-            from .synthetics import _impedance
+    threshold = min(
+        16 * abs(w / _complex_speeds(m, damping)[1])
+        for m in (*profile.layers, profile.halfspace)
+    )
+    special = (np.abs(k) > threshold) | _critical_mask(profile.layers, k, w, damping)
+    if np.any(special):
+        from .synthetics import _impedance
 
-            result = np.empty((k.size, 2, 2), complex)
-            result[high] = _impedance(profile, np.abs(k[high]), w, damping)
-            result[high, 0, 1] *= np.sign(k[high])
-            result[high, 1, 0] *= np.sign(k[high])
-            if not np.all(high):
-                result[~high] = seabed_impedance(profile, k[~high], w, damping, max_step)
-            return result
-    for lay in profile.layers:
-        # At k = w/Vp or w/Vs of a lossless finite layer the up- and down-going
-        # basis vectors coalesce (a representation singularity; the response is
-        # continuous there). Nudge such samples by 1 part in 1e9.
-        for v in _complex_speeds(lay, damping):
-            if np.imag(v) == 0.0:
-                kc = w / np.real(v)
-                near = np.abs(np.abs(k) - kc) <= 1e-10 * kc
-                # Both signs share this degeneracy. Keep the sign for the
-                # off-diagonal impedance terms, which are odd in k.
-                k[near] = np.copysign(kc * (1 + 1e-9), k[near])
+        result = np.empty((k.size, 2, 2), complex)
+        result[special] = _impedance(profile, np.abs(k[special]), w, damping)
+        result[special, 0, 1] *= np.sign(k[special])
+        result[special, 1, 0] *= np.sign(k[special])
+        if not np.all(special):
+            result[~special] = seabed_impedance(profile, k[~special], w, damping, max_step)
+        return result
     # Jiang et al. (2025), Eq. 5: outgoing P and SV columns give Z = T U^-1.
     # See METHODS.md for the displacement and traction convention.
     hs = profile.halfspace
@@ -228,8 +258,7 @@ def vertical_green(
 ) -> np.ndarray:
     """Vertical seabed displacement per unit vertical seabed force, G_zz(k, w).
     ``k`` must be real (complex k is rejected, not projected)."""
-    _require_real(k, "vertical_green")
-    k = np.atleast_1d(np.asarray(k, float))
+    k = _real_wavenumbers(k, "vertical_green")
     Z = seabed_impedance(profile, k, w, damping).copy()
     if profile.water is not None:
         Z[:, 1, 1] += water_stiffness(profile, k, w)
@@ -241,12 +270,14 @@ def water_stiffness(profile: SeabedProfile, k: np.ndarray, w: float) -> np.ndarr
     column, rho_w w^2 tanh(nu H) / nu (even in nu, so branch-free), with the
     analytic limit rho_w w^2 H (1 - (nu H)^2 / 3) at the acoustic threshold
     k = w / c_w instead of 0/0."""
-    _require_real(k, "water_stiffness")
+    k = _real_wavenumbers(k, "water_stiffness")
+    w = checks_wave.positive_scalar(w, "w")
     # SRipple's acoustic boundary condition. Pressure vanishes at the top,
     # so p(z) is proportional to sinh(nu*z) for depth from the water surface.
     # At the bed use dp/dz = rho_w*w^2*uz to obtain p/uz.
     wat = profile.water
-    k = np.atleast_1d(np.asarray(k, float))
+    if wat is None:
+        raise ValueError("water_stiffness requires a water layer.")
     nw = np.sqrt(k * k - (w / wat.sound_speed) ** 2 + 0j)
     x = nw * wat.depth
     small = np.abs(x) < 1e-4
@@ -643,6 +674,7 @@ def synthetic_vertical_records(
     """
     import warnings
 
+    return_info = _boolean(return_info, "return_info")
     damping, receiver_floor, d_min, f, r = _vertical_inputs(
         profile, frequencies, offsets, damping, receiver_floor, max_samples, max_refine, rtol
     )

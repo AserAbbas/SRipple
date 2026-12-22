@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from ._waveform_checks import integer_limit, real_coordinates
+
 __all__ = ["fdbf_power", "pick_maximum"]
 
 
@@ -60,12 +62,15 @@ def fdbf_power(
     usable distances give a NaN row. Picks are apparent velocities.
     """
     _check_image_options(steering, weighting, normalize_traces)
-    r = np.asarray(offsets, dtype=float)
-    f = np.asarray(frequencies, dtype=float)
-    v = np.asarray(velocities, dtype=float)
+    min_receivers = integer_limit(min_receivers, "min_receivers", 2)
+    r = real_coordinates(offsets, "offsets")
+    f = real_coordinates(frequencies, "frequencies")
+    v = real_coordinates(velocities, "velocities")
     for name, axis in (("offsets", r), ("frequencies", f), ("velocities", v)):
         if axis.ndim != 1 or not np.isfinite(axis).all():
-            raise ValueError(f"{name} must be a one-dimensional array of finite numbers.")
+            raise ValueError(
+                f"{name} must be a one-dimensional array of finite numbers."
+            )
     if np.any(v <= 0):
         raise ValueError("Trial velocities must be positive in m/s.")
     if (steering == "cylindrical" or weighting == "sqrt") and np.any(r <= 0):
@@ -78,7 +83,9 @@ def fdbf_power(
         )
     u = np.array(spectra, dtype=complex)
     if u.shape != (f.size, r.size):
-        raise ValueError(f"spectra needs shape ({f.size}, {r.size}) for frequencies and offsets.")
+        raise ValueError(
+            f"spectra needs shape ({f.size}, {r.size}) for frequencies and offsets."
+        )
     mag = np.abs(u)
     valid = np.isfinite(u) & np.isfinite(mag) & (mag > 0)
     u[~valid] = 0
@@ -89,7 +96,7 @@ def fdbf_power(
         u *= np.sqrt(r)
     power = np.full((f.size, v.size), np.nan)
     for i, fi in enumerate(f):
-        if np.unique(r[valid[i]]).size < max(int(min_receivers), 2):
+        if np.unique(r[valid[i]]).size < min_receivers:
             continue
         # Plane-wave sum: Zywicki & Rix (2005), Eqs. 12-13, rank-one form.
         phase = np.outer(2 * np.pi * fi / v, r)
@@ -100,9 +107,15 @@ def fdbf_power(
 def pick_maximum(power: np.ndarray, velocities: np.ndarray) -> np.ndarray:
     """Phase velocity of the maximum power at each frequency; NaN where the
     power row has no finite positive value (no usable signal) or is constant
-    over velocity (no velocity information)."""
-    P = np.asarray(power, float)
-    v = np.asarray(velocities, float)
+    over velocity (no velocity information). A tie between distinct
+    velocities also gives NaN, since the data do not identify one peak.
+    """
+    P = real_coordinates(power, "power")
+    v = real_coordinates(velocities, "velocities")
+    if P.ndim != 2 or v.ndim != 1 or P.shape[1] != len(v):
+        raise ValueError("Supply one trial velocity per column of a 2D power array.")
+    if not np.isfinite(v).all() or np.any(v <= 0):
+        raise ValueError("Trial velocities must be finite and positive in m/s.")
     out = np.full(P.shape[0], np.nan)
     for i, p in enumerate(P):
         fin = np.isfinite(p)
@@ -114,5 +127,9 @@ def pick_maximum(power: np.ndarray, velocities: np.ndarray) -> np.ndarray:
             not top > 0 or np.ptp(q) <= 1e-12 * top
         ):  # no power, or constant over all finite bins (zeros included)
             continue
-        out[i] = v[fin][np.argmax(q)]
+        # An aliased wave can yield identical separated maxima. A first-
+        # index tie break would reverse the pick when the grid is reversed.
+        tied = v[fin][top - q <= 1e-12 * top]
+        if np.all(tied == tied[0]):
+            out[i] = tied[0]
     return out

@@ -10,12 +10,13 @@ import json
 import time
 from collections import OrderedDict
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
 
 from .._waveform_checks import check_rtol, real_coordinates
+from ..profile import _integer_count
 from ..waveform_io import _check_depths
 from . import helpers as ui
 
@@ -225,9 +226,7 @@ class ResponseCache:
     """
 
     def __init__(self, max_bytes=128 * 1024**2):
-        if not np.isfinite(max_bytes) or max_bytes < 1:
-            raise ValueError("max_bytes must be positive")
-        self.max_bytes = int(max_bytes)
+        self.max_bytes = _integer_count(max_bytes, "max_bytes")
         self.entries = OrderedDict()
         self.bytes = 0
 
@@ -346,6 +345,52 @@ def run_simulation(
     -----
     Run only excited frequencies; reuse shared components across sensor groups.
     """
+    from sripple import RunControl
+
+    _validate_run_limits(rtol, max_refine, max_samples)
+    control = RunControl(max_seconds=max_seconds, progress=progress)
+    check_helpers()
+    groups = receiver_groups(
+        profile, groups, source_x_m, source_depth_m=source_depth_m, source_direction=source_direction
+    )
+    # Own metadata as well as the read-only source arrays. A caller can reuse
+    # the original source object for another experiment after this run.
+    source = replace(deepcopy(source))
+    control.notify("calculation_started", operation="run_simulation")
+    parts = _partition(groups) or [range(len(groups))]
+    solved = set()
+    runs = []
+    merged = [None] * len(groups)
+    for domain, ids in enumerate(parts):
+        run = _domain_response(
+            profile, [groups[i] for i in ids], source, source_x_m, source_depth_m,
+            source_direction, rtol, max_refine, max_samples, max_seconds, cache,
+            control, solved, domain, len(parts),
+        )
+        runs.append(run)
+        for idx, group in zip(ids, run["groups"]):
+            merged[idx] = group
+    result = dict(
+        runs[0],
+        groups=merged,
+        components=tuple(sorted(set().union(*(v["components"] for v in runs)))),
+        integration_checks=[c for v in runs for c in v["integration_checks"]],
+        solved_frequencies=len(solved),
+        reused_frequencies=len(source.active_frequencies) - len(solved),
+        solved_integrations=sum(v["solved_frequencies"] for v in runs),
+        reused_integrations=sum(v["reused_frequencies"] for v in runs),
+        elapsed_seconds=control.elapsed_seconds,
+    )
+    result["_snapshot"] = _execution_snapshot(result)
+    control.notify("calculation_finished", operation="run_simulation")
+    return result
+
+
+def _domain_response(
+    profile, groups, source, source_x_m, source_depth_m, source_direction,
+    rtol, max_refine, max_samples, max_seconds, cache, parent, solved, domain, count,
+):
+    """Solve one compatible pressure or solid domain within the common time limit."""
     from sripple import (
         RunControl,
         __version__,
@@ -353,56 +398,20 @@ def run_simulation(
         synthetic_sensor_records,
     )
 
-    _validate_run_limits(rtol, max_refine, max_samples)
-    control = RunControl(max_seconds=max_seconds, progress=progress)
-    raw_groups = groups
-    check_helpers()
-    groups = receiver_groups(
-        profile,
-        groups,
-        source_x_m,
-        source_depth_m=source_depth_m,
-        source_direction=source_direction,
-    )
-    parts = _partition(groups)
-    if parts:
-        # Pressure in water and displacement in solids have different valid domains.
-        runs = []
-        merged = [None] * len(groups)
-        for indices in parts:
-            remaining = (
-                None
-                if max_seconds is None
-                else max_seconds - sum(r["elapsed_seconds"] for r in runs)
-            )
-            if remaining is not None and remaining <= 0:
-                raise TimeoutError("Time limit reached before the next receiver group.")
-            sub = run_simulation(
-                profile,
-                [raw_groups[i] for i in indices],
-                source,
-                source_x_m=source_x_m,
-                source_depth_m=source_depth_m,
-                rtol=rtol,
-                max_refine=max_refine,
-                max_samples=max_samples,
-                max_seconds=remaining,
-                cache=cache,
-                progress=progress,
-                source_direction=source_direction,
-            )
-            runs.append(sub)
-            for idx, g in zip(indices, sub["groups"]):
-                merged[idx] = g
-        result = dict(
-            runs[0],
-            groups=merged,
-            components=tuple(sorted(set().union(*(v["components"] for v in runs)))),
-            integration_checks=[c for v in runs for c in v["integration_checks"]],
-        )
-        for key in ("solved_frequencies", "reused_frequencies", "elapsed_seconds"):
-            result[key] = sum(v[key] for v in runs)
-        return result
+    f = source.active_frequencies
+    physical_index = {float(hz): i for i, hz in enumerate(f)}
+
+    def report(event):
+        phase = event["phase"]
+        if phase in ("calculation_started", "calculation_finished"):
+            return
+        fields = {k: v for k, v in event.items() if k not in ("phase", "elapsed_seconds", "eigenproblems")}
+        if phase in ("synthetic_frequency_started", "synthetic_frequency_finished"):
+            fields.update(index=physical_index[float(event["frequency"])], count=len(f), reused=False)
+        parent.notify(phase, domain_index=domain, domain_count=count, **fields)
+
+    parent.check()
+    control = RunControl(max_seconds=max_seconds, progress=report)
     offsets, components, mapping, depths = _plan(groups, with_depth=True)
     # Group derivative orders/labels do not affect mechanical response convergence.
     signature = (
@@ -417,7 +426,6 @@ def run_simulation(
         max_refine,
         max_samples,
     )
-    f = source.active_frequencies
     rows = {c: [] for c in components}
     info = []
     missing = []
@@ -429,8 +437,20 @@ def run_simulation(
         stored = None if cache is None else cache.get(key)
         if stored is None:
             missing.append(float(frequency))
+        else:
+            fields = {
+                "frequency": float(frequency),
+                "index": physical_index[float(frequency)],
+                "count": len(f),
+                "domain_index": domain,
+                "domain_count": count,
+                "reused": True,
+            }
+            parent.notify("synthetic_frequency_started", **fields)
+            parent.notify("synthetic_frequency_finished", **fields)
     pending = []
     if missing:
+        solved.update(missing)
         # The observable callback checks finite-gauge cancellation directly.
         observer = (
             (lambda values, frequency: _mapped(values, mapping))
@@ -559,9 +579,9 @@ def plot_geometry(
     
     show_identical_rows : bool, optional
         Default: False.
-        Show separate rows even when all groups share the same positions.
-        One group always uses a single panel. Different positions always
-        produce a second panel. The comparison ignores input order.
+        Show separate rows for multiple groups. One group always uses a
+        single panel. At depth, up to three groups use the cross-section
+        alone by default. The comparison ignores input order.
 
     Returns
     -------
@@ -958,8 +978,7 @@ def plot_waterfall(
 
     if normalization not in ("trace", "global"):
         raise ValueError("normalization must be trace or global")
-    if isinstance(max_traces, bool) or int(max_traces) != max_traces or max_traces < 1:
-        raise ValueError("max_traces must be a positive integer")
+    max_traces = _integer_count(max_traces, "max_traces")
     t = group["time_s"]
     traces = group["traces"]
     x = group["x_m"]
@@ -973,7 +992,7 @@ def plot_waterfall(
         if limits is None:
             continue
         try:
-            bounds = np.asarray(limits, float)
+            bounds = real_coordinates(limits, name)
         except (ValueError, TypeError) as exc:
             raise ValueError(f"{name} needs two numbers or None for the full range.") from exc
         if (
@@ -1149,18 +1168,7 @@ def plot_dispersion(
 
     from sripple import fdbf_power, pick_maximum
 
-    if (
-        not all(np.isfinite(v) for v in (velocity_min, velocity_max, velocity_step))
-        or not 0 < velocity_min < velocity_max
-        or velocity_step <= 0
-    ):
-        raise ValueError("Dispersion velocity bounds and step must be positive and increasing")
-    if velocity_step > velocity_max - velocity_min:
-        raise ValueError(
-            "IMAGE_VELOCITY_STEP_M_S exceeds the plotted range. Reduce it to sample at least two velocities."
-        )
-    if (velocity_max - velocity_min) / velocity_step > 10000:
-        raise ValueError("Too many trial velocities; increase velocity_step")
+    v = ui._velocity_grid(velocity_min, velocity_max, velocity_step)
     r, index = np.unique(group["offset_m"], return_index=True)
     if len(r) < 3:
         ui.notice(
@@ -1178,7 +1186,6 @@ def plot_dispersion(
         )
         return None
     f = f[selected]
-    v = np.arange(velocity_min, velocity_max + velocity_step * 0.01, velocity_step)
     spectra = group["spectra"][selected][:, index]
     if group.get("source_direction") == "radial":
         # Align opposite-side polarity only in the unsigned-distance image.
@@ -1275,15 +1282,13 @@ def plot_dispersion(
     )
     if modal is not None:
         ui.require_verified(modal)
-        for j in range(modal.velocity.shape[1]):
-            ax.plot(
-                modal.frequency,
-                modal.velocity[:, j],
-                color="C0",
-                alpha=0.3,
-                lw=1,
-                label="Checked theoretical modes" if j == 0 else None,
-            )
+        from matplotlib import patheffects
+
+        # Keep tracked lines visible against both light and dark array power.
+        ui._modal_overlay(
+            ax, modal, "Checked theoretical modes", color="#a0e8ef", lw=1.1,
+            path_effects=[patheffects.withStroke(linewidth=2.1, foreground="#153449")],
+        )
         pred, _ = modal.predominant(group["component"], group["gauge_length_m"])
         ax.plot(
             modal.frequency,
@@ -1299,7 +1304,10 @@ def plot_dispersion(
         ylim=(velocity_min, velocity_max),
         title=f"{group['label']}\n{subtitle}",
     )
-    ax.legend(fontsize=8, loc="upper right")
+    if modal is None:
+        ax.legend(fontsize=8, loc="upper right")
+    else:
+        ax.legend(fontsize=8, loc="upper center", ncol=3, bbox_to_anchor=(0.5, -0.20))
     fig.colorbar(image, ax=ax, label="Power normalized at each frequency")
     fig.tight_layout()
     ui.notice(
@@ -1405,6 +1413,52 @@ def tighter_check(result, *, max_seconds=None, max_samples=2000000):
     return report
 
 
+def _execution_snapshot(run):
+    """Commit the completed acquisition independently of the eventual disk files."""
+    digest = hashlib.sha256()
+
+    def update(value):
+        if isinstance(value, np.ndarray):
+            if not np.isfinite(value).all():
+                raise ValueError("The simulation contains nonfinite data. Rerun Step 4.")
+            digest.update(repr((value.dtype.str, value.shape)).encode())
+            digest.update(np.ascontiguousarray(value).view(np.uint8))
+        else:
+            digest.update(json.dumps(value, sort_keys=True, allow_nan=False, default=ui._json_scalar).encode())
+        digest.update(b"\\0")
+
+    update(asdict(run["profile"]))
+    source = run["source"]
+    for value in vars(source).values():
+        update(value)
+    if not np.allclose(np.diff(source.time), source.dt, rtol=1e-8, atol=0):
+        raise ValueError("Source sampling metadata and time samples disagree. Rebuild the source.")
+    for name in (
+        "version", "source_x_m", "source_depth_m", "source_direction", "frequency_hz",
+        "integration_settings", "integration_checks", "rtol", "solved_frequencies",
+        "reused_frequencies",
+    ):
+        update(run[name])
+    update(len(run["groups"]))
+    for group in run["groups"]:
+        for key in sorted(group):
+            update(key)
+            update(group[key])
+    return digest.digest()
+
+
+def _validate_snapshot(run):
+    """Reject stale or damaged native runs before writing either file."""
+    try:
+        valid = run["_snapshot"] == _execution_snapshot(run)
+    except (KeyError, AttributeError, TypeError, ValueError) as error:
+        raise ValueError(
+            "Simulation inputs or records are missing or invalid. Rerun Step 4 before saving."
+        ) from error
+    if not valid:
+        raise ValueError("Simulation data changed after calculation. Rerun Step 4 before saving.")
+
+
 def export_simulation(result, folder, *, waveform_formats=None, waveform_groups=None):
     """Save the executed inputs and outputs and verify numeric reload.
     
@@ -1431,7 +1485,10 @@ def export_simulation(result, folder, *, waveform_formats=None, waveform_groups=
     -----
     Export the exact executed inputs and samples; no executable pickle or stale UI state.
     """
+    from sripple.waveform_io import seal_records
+
     _check_depths(result)
+    _validate_snapshot(result)
     folder = Path(folder)
     source = result["source"]
     arrays = {
@@ -1484,11 +1541,8 @@ def export_simulation(result, folder, *, waveform_formats=None, waveform_groups=
         }[result.get("source_direction", "vertical")]
         + "; depths positive down from top of solid, negative in water",
         "transfer_definition": "Base mechanical component per unit selected-direction force; temporal derivative applied in group spectra and traces",
-        "array_sha256": {
-            k: hashlib.sha256(np.ascontiguousarray(v).tobytes()).hexdigest()
-            for k, v in arrays.items()
-        },
     }
+    seal_records(payload, arrays)
     text = json.dumps(payload, indent=2, allow_nan=False, default=ui._json_scalar)
     with (folder / "simulation_settings.json").open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(text)

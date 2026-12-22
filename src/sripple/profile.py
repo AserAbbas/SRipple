@@ -633,7 +633,9 @@ class SeabedProfile:
             z += [top, top + l.thickness]
             v += [l.vs, l.vs]
             top += l.thickness
-        zb = max_depth if max_depth is not None else max(1.5 * top, 1.0)
+        zb = max(1.5 * top, 1.0) if max_depth is None else _positive_scalar(max_depth, "max_depth")
+        if zb <= top:
+            raise ValueError(f"max_depth must extend below the last solid layer at {top:g} m.")
         z += [top, zb]
         v += [self.halfspace.vs, self.halfspace.vs]
         return np.array(z), np.array(v)

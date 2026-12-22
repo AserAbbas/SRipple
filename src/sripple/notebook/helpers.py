@@ -15,6 +15,9 @@ from uuid import uuid4
 
 import numpy as np
 
+from .._waveform_checks import real_coordinates
+from ..profile import _positive_scalar, _real_scalar
+
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 _IMPORTED_SHA = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 _SHOW_OUTPUT_TABLES = True  # Internal display state; set via setup_notebook/show_tables.
@@ -143,13 +146,13 @@ def notice(text, kind="info"):
     )
 
 
-def setup_notebook(expected_version="0.6.0", *, show_tables=True):
+def setup_notebook(expected_version="0.6.1", *, show_tables=True):
     """Load the source supplied with this notebook and check its version.
     
     Parameters
     ----------
     expected_version : str, optional
-        Default: '0.6.0'.
+        Default: '0.6.1'.
         Required package version; retain the supplied value.
     show_tables : bool, optional
         Default: True.
@@ -717,7 +720,7 @@ def modal_summary(result, sensor="uz", gauge_length_m=None, *, allow_unchecked=F
             [
                 f"{f:g}",
                 int(np.isfinite(result.velocity[i]).sum()),
-                "-" if j is None else "M" + str(j),
+                "-" if j is None else "M" + str(int(result.elastic_rank[i, j])),
                 "-" if j is None else f"{velocity[i]:.2f}",
                 "-" if j is None else f"{result.attenuation[i, j]:.4g}",
                 status,
@@ -829,7 +832,7 @@ def _plot_limits(value, name, scale):
         raise ValueError(name + " scale must be linear or log")
     if value is None:
         return None
-    values = np.asarray(value, float)
+    values = real_coordinates(value, name)
     if values.shape != (2,) or not np.isfinite(values).all() or values[0] >= values[1]:
         raise ValueError(name + " limits must be a finite increasing pair, or None")
     if scale == "log" and values[0] <= 0:
@@ -1996,8 +1999,10 @@ def check_acquisition(
     ndarray
         Trial phase speeds in m/s; unsuitable sampling raises.
     """
-    f = np.asarray(frequencies_hz, float)
-    offsets = np.asarray(offsets_m, float)
+    f = real_coordinates(frequencies_hz, "frequencies_hz")
+    offsets = real_coordinates(offsets_m, "offsets_m")
+    if not np.isfinite(f).all() or not np.isfinite(offsets).all():
+        raise ValueError("Frequencies and receiver offsets must be finite.")
     if f.ndim != 1 or len(f) < 2 or f[0] <= 0 or not np.allclose(np.diff(f), f[0]):
         raise ValueError("Use frequencies df, 2*df, ..., fmax with positive df")
     if (
@@ -2007,19 +2012,15 @@ def check_acquisition(
         or np.any(np.diff(offsets) <= 0)
     ):
         raise ValueError("Use at least three positive, increasing receiver offsets")
-    if not (
-        np.isfinite(peak_hz)
-        and peak_hz > 0
-        and np.isfinite(delay_s)
-        and delay_s >= 0
-        and np.isfinite(velocity_step)
-        and velocity_step > 0
-    ):
+    peak_hz = _positive_scalar(peak_hz, "peak_hz")
+    velocity_step = _positive_scalar(velocity_step, "velocity_step")
+    delay_s = _real_scalar(delay_s, "delay_s")
+    if delay_s < 0:
         raise ValueError("Check the wavelet, delay and positive velocity-grid step")
     require_verified(modal_result)
     v = modal_result.velocity[np.isfinite(modal_result.velocity)]
-    low = float(np.floor(0.85 * v.min())) if velocity_min is None else float(velocity_min)
-    high = float(np.ceil(1.1 * v.max())) if velocity_max is None else float(velocity_max)
+    low = float(np.floor(0.85 * v.min())) if velocity_min is None else _positive_scalar(velocity_min, "velocity_min")
+    high = float(np.ceil(1.1 * v.max())) if velocity_max is None else _positive_scalar(velocity_max, "velocity_max")
     if not (np.isfinite(low) and np.isfinite(high) and 0 < low < high):
         raise ValueError("Velocity plot bounds must be positive and increasing")
     if np.max(np.diff(offsets)) > low / (2 * f.max()):
@@ -2047,7 +2048,33 @@ def check_acquisition(
             ["Velocity image range (m/s)", f"{low:g} to {high:g}"],
         ],
     )
-    return np.arange(low, high + velocity_step / 2, velocity_step)
+    return _velocity_grid(low, high, velocity_step)
+
+
+def _velocity_grid(low, high, step):
+    """Bound the work and never exceed the requested maximum trial speed."""
+    low = _positive_scalar(low, "velocity_min")
+    high = _positive_scalar(high, "velocity_max")
+    step = _positive_scalar(step, "velocity_step")
+    if high <= low:
+        raise ValueError("Dispersion velocity bounds must be positive and increasing.")
+    if step > high - low:
+        raise ValueError(
+            "IMAGE_VELOCITY_STEP_M_S exceeds the plotted range. Reduce it to sample at least two velocities."
+        )
+    steps = (high - low) / step
+    if steps > 10000:
+        raise ValueError("Too many trial velocities; increase velocity_step")
+    count = int(np.floor(np.nextafter(steps, np.inf)))
+    grid = low + np.arange(count + 1) * step
+    if grid[-1] > high:
+        if grid[-1] > np.nextafter(high, np.inf):
+            grid = grid[:-1]
+        else:
+            grid[-1] = high
+    if len(grid) < 2 or np.any(np.diff(grid) <= 0):
+        raise ValueError("Choose a larger velocity step to give distinct trial speeds.")
+    return grid
 
 
 def compare_spectra(base, fine):
@@ -2065,8 +2092,18 @@ def compare_spectra(base, fine):
     ndarray, shape (nf,)
         Relative change over receivers with a small-amplitude floor.
     """
+    base, fine = np.asarray(base), np.asarray(fine)
+    if base.shape != fine.shape or base.ndim != 2 or not base.size:
+        raise ValueError("Both spectra need matching, nonempty frequency and receiver dimensions.")
+    if not np.isfinite(base).all() or not np.isfinite(fine).all():
+        raise ValueError("Spectra must contain finite samples.")
     scale = np.maximum(abs(fine), 1e-6 * np.max(abs(fine), axis=1, keepdims=True))
-    return np.max(abs(base - fine) / scale, axis=1)
+    # A zero reference row agrees only with another all-zero row. Any
+    # nonzero discrepancy has no finite relative error and fails a tolerance check.
+    delta = abs(base - fine)
+    error = np.where(delta == 0, 0.0, np.inf)
+    np.divide(delta, scale, out=error, where=scale > 0)
+    return np.max(error, axis=1)
 
 
 def plot_records(time_s, traces, offsets_m):
@@ -2113,7 +2150,8 @@ def _screen_image_picks(picks, frequencies, offsets, velocities, min_aperture_wa
     This is a plotting heuristic, not a measurement uncertainty estimate.
     The power image and underlying simulated records are not modified.
     """
-    if not np.isfinite(min_aperture_wavelengths) or min_aperture_wavelengths < 0:
+    min_aperture_wavelengths = _real_scalar(min_aperture_wavelengths, "min_aperture_wavelengths")
+    if min_aperture_wavelengths < 0:
         raise ValueError("min_aperture_wavelengths must be finite and nonnegative")
     picks = np.asarray(picks, float)
     f = np.asarray(frequencies, float)
@@ -2126,6 +2164,17 @@ def _screen_image_picks(picks, frequencies, offsets, velocities, min_aperture_wa
         np.isfinite(picks) & (cycles >= min_aperture_wavelengths) & (picks > v[0]) & (picks < v[-1])
     )
     return np.where(usable, picks, np.nan), usable, cycles
+
+
+def _modal_overlay(ax, modal, label, **style):
+    """Follow tracked P–SV branches, retaining refined points and breaks."""
+    if (modal.diagnostics or {}).get("branch_tracking") is not None:
+        curves = ((f, v) for _, f, v, _, _ in _segments(modal))
+    else:
+        curves = ((modal.frequency, v) for v in modal.velocity.T)
+    for i, (freq, speed) in enumerate(curves):
+        marker = "." if np.isfinite(speed).sum() == 1 else None
+        ax.plot(freq, speed, label=label if i == 0 else None, marker=marker, **style)
 
 
 def dispersion_image(
@@ -2179,6 +2228,8 @@ def dispersion_image(
     from sripple import fdbf_power, pick_maximum
 
     require_verified(modal_result)
+    if not np.array_equal(modal_result.frequency, frequencies_hz):
+        raise ValueError("Modal and image frequencies must match in value and order.")
     power = fdbf_power(spectra, offsets_m, frequencies_hz, velocity_grid)
     raw_picks = pick_maximum(power, velocity_grid)
     picks, _usable, _cycles = _screen_image_picks(
@@ -2190,14 +2241,7 @@ def dispersion_image(
     image = ax.pcolormesh(
         frequencies_hz, velocity_grid, normalized.T, cmap="Greys", vmin=0, vmax=1, shading="nearest"
     )
-    for j in range(modal_result.velocity.shape[1]):
-        ax.plot(
-            frequencies_hz,
-            modal_result.velocity[:, j],
-            color="#3996b8",
-            lw=1,
-            label="Checked modal speeds" if j == 0 else None,
-        )
+    _modal_overlay(ax, modal_result, "Checked modal speeds", color="#3996b8", lw=1)
     pred, _ = modal_result.predominant("uz")
     ax.plot(frequencies_hz, pred, "o", color="#0b6d3c", ms=4, label="Largest modal coefficient")
     ax.plot(frequencies_hz, picks, "x", color="#cf4a31", ms=4, label="Image maximum")

@@ -16,6 +16,26 @@ __all__ = [
 ]
 
 
+def _rank_curves(result, data):
+    """Arrange an untracked display by frequency and original elastic rank."""
+    _, rows = np.unique(result.frequency, return_index=True)
+    if result.elastic_rank is None:
+        return data[rows]
+    # A sorted view can put elastic rank 4 in column 3, or omit a rank
+    # altogether. Preserve gaps in the displayed curve for that rank.
+    ranks = result.elastic_rank[rows]
+    grid = np.full(ranks.shape, np.nan)
+    i, j = np.where(np.isfinite(ranks))
+    grid[i, ranks[i, j].astype(int)] = data[rows[i], j]
+    return grid
+
+
+def _isolated_samples(values):
+    """Mark any single finite sample which has no line segment to display."""
+    valid = np.isfinite(values)
+    return np.flatnonzero(valid & ~np.r_[False, valid[:-1]] & ~np.r_[valid[1:], False]).tolist()
+
+
 def _lines(result):
     if (result.diagnostics or {}).get("branch_tracking"):
         from .tracking import branch_curves
@@ -23,14 +43,11 @@ def _lines(result):
         for j, f, v, a, _ in branch_curves(result):
             yield j, f, v, a, f"B{j}"
     else:
-        for j, v in enumerate(result.velocity.T):
-            yield (
-                j,
-                result.frequency,
-                v,
-                None if result.attenuation is None else result.attenuation[:, j],
-                f"M{j}",
-            )
+        f = np.unique(result.frequency)
+        v = _rank_curves(result, result.velocity)
+        a = None if result.attenuation is None else _rank_curves(result, result.attenuation)
+        for j in range(v.shape[1]):
+            yield j, f, v[:, j], None if a is None else a[:, j], f"M{j}"
 
 
 def plot_modes(
@@ -86,11 +103,14 @@ def plot_modes(
     for m, x, speed, _, name in _lines(result):
         if m >= max_modes:
             break
-        ax.plot(x, speed, color=mode_color, lw=1.0, marker="." if len(x) == 1 else None)
+        ax.plot(x, speed, color=mode_color, lw=1.0, marker=".", markevery=_isolated_samples(speed))
         if label_modes:
             last = np.where(np.isfinite(speed))[0]
             if len(last):
-                ax.text(x[last[-1]] * 1.01, speed[last[-1]], name, fontsize=8, va="center")
+                ax.annotate(
+                    name, (x[last[-1]], speed[last[-1]]), xytext=(3, 0),
+                    textcoords="offset points", fontsize=8, va="center",
+                )
     v, _ = result.predominant(sensor)
     ax.plot(
         f,
@@ -102,6 +122,8 @@ def plot_modes(
         mew=0.4,
         label=f"Predominant ({sensor}, {result.source_direction} force)",
     )
+    if label_modes:
+        ax.margins(x=0.10)
     ax.set_xlabel("Frequency (Hz)")
     ax.set_ylabel("Phase velocity (m/s)")
     return ax
@@ -317,6 +339,15 @@ def plot_continuum_comparison(modal, reference, sensor="uz", gauge_length=None):
         raise ValueError("Comparison requires the same model and frequency rows")
     if modal.velocity.shape != reference.velocity.shape:
         raise ValueError("Mode arrays must have the same shape")
+    damping = (modal.run_metadata or {}).get("settings", {}).get("damping", 0.0)
+    if damping != reference.damping and any(
+        m.ds is None for m in (*modal.profile.layers, modal.profile.halfspace)
+    ):
+        raise ValueError("Damping differs. Regenerate the reference with verify_modes(modal).")
+    if not np.array_equal(modal.complex_wavenumber, reference.seed_wavenumber, equal_nan=True):
+        raise ValueError(
+            "Mode seeds or their order differ. Use verify_modes(modal) after sorting."
+        )
     tracking = (modal.diagnostics or {}).get("branch_tracking")
     nm = min(24, tracking["branch_count"]) if tracking else modal.velocity.shape[1]
     rows = int(np.ceil((nm + 2) / 6))
@@ -324,9 +355,18 @@ def plot_continuum_comparison(modal, reference, sensor="uz", gauge_length=None):
     if tracking:
         ii, jj = np.where(tracking["branch_id"] >= 0)
         ids = tracking["branch_id"][ii, jj]
+    else:
+        checked_curves = [
+            _rank_curves(modal, field) for field in (reference.velocity, reference.attenuation)
+        ]
     for j, x, v, a, name in _lines(modal):
-        for ax, base, checked in zip(axes, (v, a), (reference.velocity, reference.attenuation)):
-            ax.plot(x, base, color=_mode_colour(j), lw=1.2, label=name if j < nm else "_extra")
+        for panel, (ax, base, checked) in enumerate(
+            zip(axes, (v, a), (reference.velocity, reference.attenuation))
+        ):
+            ax.plot(
+                x, base, color=_mode_colour(j), lw=1.2, label=name if j < nm else "_extra",
+                marker=".", markevery=_isolated_samples(base),
+            )
             if tracking:
                 sel = ids == j
                 ax.plot(
@@ -337,18 +377,19 @@ def plot_continuum_comparison(modal, reference, sensor="uz", gauge_length=None):
                     ms=4,
                 )
             else:
-                ax.plot(reference.frequency, checked[:, j], ".", color=_mode_colour(j), ms=4)
+                ax.plot(x, checked_curves[panel][:, j], ".", color=_mode_colour(j), ms=4)
     if sensor in modal.amplitude:
         _, rank = modal.predominant(sensor, gauge_length)
         valid = np.isfinite(rank)
         selected = np.flatnonzero(valid)
         columns = rank[valid].astype(int)
-        for ax, values in zip(axes, (reference.velocity, reference.attenuation)):
-            line = np.full(len(reference.frequency), np.nan)
+        for ax, values in zip(axes, (modal.velocity, modal.attenuation)):
+            line = np.full(len(modal.frequency), np.nan)
             line[valid] = values[selected, columns]
+            f, order = np.unique(modal.frequency, return_index=True)
             ax.plot(
-                reference.frequency,
-                line,
+                f,
+                line[order],
                 "o" if tracking else "o--",
                 ms=4,
                 color="black",
@@ -451,6 +492,11 @@ def plot_love_modes(
     v = result.velocity[index]
     a = result.attenuation[index]
     amplitude = result.amplitude["ut"][index]
+    if attenuation_scale == "log" and np.isfinite(v).any() and not np.any(a > 0):
+        raise ValueError(
+            "No positive Love attenuation to display. Choose attenuation_scale='linear' "
+            "to show elastic zero attenuation."
+        )
     count = v.shape[1]
     legend_rows = max(1, int(np.ceil((count + 1) / 6)))
     height = 4.0 + 0.2 * (legend_rows - 1)
@@ -494,7 +540,10 @@ def plot_love_modes(
         axes[1].set_ylim(attenuation_limits)
     if count and np.isfinite(v).any():
         maximum = np.nanmax(np.where(np.isfinite(amplitude), amplitude, 0.0), axis=1, keepdims=True)
-        relative = np.divide(amplitude, maximum, out=np.zeros_like(amplitude), where=maximum > 0)
+        relative = np.divide(
+            amplitude, maximum, out=np.full_like(amplitude, np.nan),
+            where=(maximum > 0) & result.accepted[index],
+        )
         if len(f) == 1:
             axes[2].barh(
                 np.arange(count), relative[0], color=[_mode_colour(j) for j in range(count)]
@@ -528,8 +577,16 @@ def plot_love_modes(
                 xscale=frequency_scale,
                 yticks=np.arange(0, count, max(1, int(np.ceil(count / 10)))),
             )
-            if frequency_limits is not None:
-                axes[2].set_xlim(frequency_limits)
+            if frequency_limits is None:
+                # Small margins keep the first and last markers fully visible.
+                if frequency_scale == "log":
+                    factor = (f[-1] / f[0]) ** 0.02
+                    frequency_limits = (f[0] / factor, f[-1] * factor)
+                else:
+                    pad = 0.02 * (f[-1] - f[0])
+                    frequency_limits = (max(0.0, f[0] - pad), f[-1] + pad)
+            for ax in axes:
+                ax.set_xlim(frequency_limits)
             fig.colorbar(image, ax=axes[2], label="Fraction of largest Love coefficient")
     else:
         for ax in axes:

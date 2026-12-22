@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Bounded in-memory reuse of elastic reference eigenpairs."""
 
+import hashlib
 from collections import OrderedDict
 from threading import RLock
 
@@ -9,6 +10,28 @@ import numpy as np
 from .control import checkpoint
 from .profile import _damping_ratio, _integer_count
 from .tlm import _check_frequencies, _reference_key, _search_band, elastic_reference
+
+
+def _reference_digest(ref):
+    """Detect changes to a previously returned reference, including array edits."""
+    digest = hashlib.sha256()
+
+    def add(item):
+        if isinstance(item, np.ndarray):
+            digest.update(repr((item.dtype.str, item.shape)).encode())
+            digest.update(np.ascontiguousarray(item).view(np.uint8))
+        elif isinstance(item, (list, tuple)):
+            digest.update(f"{type(item).__name__}:{len(item)}".encode())
+            for value in item:
+                add(value)
+        else:
+            digest.update(repr(item).encode())
+        digest.update(b"\\0")
+
+    add(ref.key)
+    add(tuple(vars(ref.system).items()))
+    add(ref.selections)
+    return digest.digest()
 
 
 class ElasticReferenceCache:
@@ -39,6 +62,23 @@ class ElasticReferenceCache:
         self._misses = 0
         self._lock = RLock()
 
+    def _cached(self, key):
+        # Preserve object identity for unchanged references. A user may have
+        # filtered returned selections or edited eigenvectors in place.
+        if key not in self._entries:
+            return None
+        ref, size, digest = self._entries[key]
+        try:
+            intact = digest == _reference_digest(ref)
+        except (TypeError, AttributeError, ValueError):
+            intact = False
+        if intact:
+            self._entries.move_to_end(key)
+            return ref
+        del self._entries[key]
+        self._bytes -= size
+        return None
+
     def get_or_build(
         self, profile, frequencies, mesh, vmin_factor=None, vmax=None, *, damping=0.0, n_jobs=1
     ):
@@ -54,10 +94,10 @@ class ElasticReferenceCache:
         key = _reference_key(profile, f, mesh, lo, hi, requested_vmax=vmax, damping=damping)
         checkpoint()
         with self._lock:
-            if key in self._entries:
+            cached = self._cached(key)
+            if cached is not None:
                 self._hits += 1
-                self._entries.move_to_end(key)
-                return self._entries[key][0]
+                return cached
             self._misses += 1
         ref = elastic_reference(profile, f, mesh, vmin_factor, vmax, damping=damping, n_jobs=n_jobs)
         seen = set()
@@ -76,15 +116,16 @@ class ElasticReferenceCache:
 
         nbytes = size(vars(ref.system)) + size(ref.selections)
         with self._lock:
-            if key in self._entries:
-                return self._entries[key][0]
+            cached = self._cached(key)
+            if cached is not None:
+                return cached
             if nbytes <= self.max_bytes:
                 while self._entries and (
                     len(self._entries) >= self.max_entries or self._bytes + nbytes > self.max_bytes
                 ):
-                    _, (_, old) = self._entries.popitem(last=False)
+                    _, (_, old, _) = self._entries.popitem(last=False)
                     self._bytes -= old
-                self._entries[key] = (ref, nbytes)
+                self._entries[key] = (ref, nbytes, _reference_digest(ref))
                 self._bytes += nbytes
         return ref
 

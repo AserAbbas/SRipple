@@ -20,7 +20,7 @@ def _load_sripple():
         raise ModuleNotFoundError(
             "This kernel cannot find SRipple. Extract the complete ZIP and open "
             "examples/synthetic_simulation.ipynb, or select a kernel with SRipple "
-            "0.6.0 installed. Restart the kernel and run all cells.", name="sripple")
+            "0.6.1 installed. Restart the kernel and run all cells.", name="sripple")
 
     # Load just this package. Keep unrelated modules in src off the import path.
     spec = importlib.util.spec_from_file_location("sripple", package / "__init__.py")

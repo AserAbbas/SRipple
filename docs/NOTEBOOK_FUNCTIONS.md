@@ -2,7 +2,7 @@
 
 Change the visible settings and run the edited cell before continuing. After changing the model or source, restart the kernel and run all cells. To change figures alone, start at Step 5.
 
-The optional theoretical P–SV curves use automatic solver selection. SRipple checks matrix conditioning and the interaction of neighboring modes at each frequency. If a check fails, it repeats that frequency with dense QZ. Automatic mesh refinement uses dense QZ for final confirmation.
+The dispersion image is enabled by default. The theoretical overlay is off until you select `RUN_MODAL_REFERENCE = True`. When enabled, the P–SV lines follow the same tracked branches in Steps 4 and 6, including intermediate samples used to resolve close modes. The optional theoretical P–SV curves use automatic solver selection. SRipple checks matrix conditioning and the interaction of neighboring modes at each frequency. If a check fails, it repeats that frequency with dense QZ. Automatic mesh refinement uses dense QZ for final confirmation.
 
 Step 6 uses cylindrical steering by default. Set `IMAGE_STEERING = "plane"` to reproduce the earlier image. Choose `IMAGE_WEIGHTING = "sqrt"` to multiply each receiver by the square root of its horizontal distance from the source. The default `"none"` gives equal weights.
 
@@ -10,7 +10,7 @@ With `IMAGE_NORMALIZE_TRACES = True`, each nonzero spectrum has unit magnitude b
 
 ## Receiver layout in Step 2
 
-The cross-section shows each signed horizontal position once. The legend gives the receiver count for a single group. For multiple groups it gives the number of unique positions. If any group has different positions, the second panel lists every group with its own count in parentheses. Reading from top to bottom follows the group order in the input cell. For surface layouts, the rows distinguish groups. For depth layouts, inspect the actual receiver depths in the cross-section.
+Check horizontal positions and depths in the cross-section. For one group, the legend gives the receiver count. For identical groups, it gives the number of shared positions. Different layouts add a panel with one row per group in input order. For surveys at depth with up to three groups, the cross-section alone shows the groups by default. Set `SHOW_IDENTICAL_RECEIVER_ROWS = True` to add the rows.
 
 For identical positions, set `SHOW_IDENTICAL_RECEIVER_ROWS = True` to see each group separately. This switch affects the figure only. Reordering a set of positions leaves the comparison unchanged. Receivers on opposite sides of the source have different positions even if the distances are equal.
 
@@ -103,7 +103,7 @@ bandlimiting and weak-bin removal. Inspect both requested and used previews.
 
 For record length $T$ and sample interval $\Delta t$, the sample count $N=T/\Delta t$ must be an even integer. Keep the simulation band below the Nyquist frequency $f_N=1/(2\Delta t)$. A sinusoid must complete an integer number of cycles in $T$. Even a pulse repeats after $T$ in the Fourier record. Increase $T$ and inspect late arrivals to check for wraparound. Source timing is already included in the spectrum.
 
-`sim.run_simulation` solves only excited frequencies and shares responses across groups. At angular frequency $\omega$, the spectral multiplier is $-i\omega$ for velocity and strain rate and $(-i\omega)^2$ for acceleration. Compatible source shapes, amplitudes and derivatives can reuse `sim.ResponseCache`. The returned `transfer` is the unit-force response. Both `spectra` and `traces` include the source and chosen derivative.
+`sim.run_simulation` solves only excited frequencies and shares responses across groups. At angular frequency $\omega$, the spectral multiplier is $-i\omega$ for velocity and strain rate and $(-i\omega)^2$ for acceleration. Compatible source shapes, amplitudes and derivatives can reuse `sim.ResponseCache`. With mixed hydrophones and solid sensors at depth, the same frequency can require two integrations. The summary separates distinct frequencies from the number of integrations and cache hits. The returned `transfer` is the unit-force response. Both `spectra` and `traces` include the source and chosen derivative.
 
 In Step 1, supply each material’s ratios, choose a uniform ratio, or select **elastic** to remove material damping throughout.
 
@@ -122,10 +122,15 @@ a confidence interval. Raw power/picks, screened picks and the mask are saved.
 For an array of length $A$, the approximate wavenumber resolution is $\Delta k\approx 2\pi/A$. When the array spans only one or two wavelengths, this is comparable to the wavenumber itself. Peaks can be biased. Use at least two wavelengths across the array when reading markers as dispersion picks.
 
 Exports include executed model/source/sensor settings, units and numerical
-diagnostics. Open NPZ files with `np.load(path, allow_pickle=False)`. Numeric
-archives are reloaded and checked. Hiding tables changes no calculations/exports.
+diagnostics. Open NPZ files with `np.load(path, allow_pickle=False)`. SRipple checks the original run settings and receiver arrays before saving. If you changed a completed result, rerun the simulation before saving. Numeric archives are reloaded and checked. Hiding tables changes no calculations/exports.
 
 
 ## Waveform files
 
 Section 7 of `synthetic_simulation.ipynb` accepts `WAVEFORM_FORMATS` and `WAVEFORM_GROUPS`. See [waveform export](../WAVEFORM_EXPORT.md) or use `help(pm.export_waveforms)` for existing simulations.
+
+### Interpreting a mode overlay
+
+When the optional modal reference is enabled, Step 6 follows the tracked branches from Step 4. The order of the columns may change with frequency. A gap can mean that tracking was unresolved. The color image and the picked velocities come from the receiver spectra. If different trial velocities tie for the maximum, the automatic pick is left blank. Check the receiver spacing and velocity range before interpreting such a row.
+
+For a custom low-order mesh, compare the actual layer subdivisions as well as phase speed, attenuation and coefficients. If the accuracy check stops, try the automatic mesh first. Saving or plotting a preview does not verify its numerical accuracy.

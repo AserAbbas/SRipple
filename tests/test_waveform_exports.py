@@ -108,7 +108,7 @@ def test_missing_time_records(tmp_path):
 
 @pytest.mark.parametrize('direction',['vertical','transverse','radial'])
 def test_every_sensor_roundtrip(tmp_path,direction):
-    obspy=pytest.importorskip('obspy')
+    import obspy  # Required by the standard installation. Never skip a broken reader.
     kinds=[k for k in SENSOR_TYPES if k.startswith('transverse')==(direction=='transverse')]
     a=record(n=1600,kinds=kinds)
     a['source_direction']=direction

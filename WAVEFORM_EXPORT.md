@@ -1,5 +1,7 @@
 # Saving synthetic waveforms
 
+From 0.6.1 onward, SRipple checks that saved settings belong to the records and that exported arrays retain their sample types, dimensions and values. Keep the JSON and NPZ files together and unedited. Older files lack some of these checks. Rerun the simulation to change the acquisition or source.
+
 For depth runs, keep the geometry manifest with the exported records. See [depth and file conventions](DEPTH.md#scope-and-checks).
 
 Open the [sample CSV](verification/waveform_examples/group_00_vertical_displacement.csv) or compare [all four formats](verification/waveform_examples). This compatibility example was saved with SRipple 0.5.0. It uses a 31-receiver surface simulation with Kjartansson damping and a reference frequency of 20 Hz. Each trace has 400 samples at a 5 ms interval. The original NPZ and settings are included for comparison.

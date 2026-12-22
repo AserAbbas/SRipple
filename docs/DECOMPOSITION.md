@@ -94,3 +94,10 @@ For a short-offset test, use the geometry of Dong Model 2 with **added** P and S
 ## Scope
 
 This calculation covers vertical displacement at the ground surface or seabed from a vertical point force there. Use Synthetic Simulation for the complete response of submerged or buried instruments. This notebook does not split those records, radial motion, pressure or strain. See [methods and citations](../METHODS.md#wavefield-decomposition).
+
+
+### Thin layers at long wavelengths
+
+When a layer is very thin compared with the wavelength, two numerical solutions inside the layer can become nearly identical. SRipple evaluates their difference in a more stable form and changes the propagation calculation consistently. It searches for additional poles at scales set by both wavelength and layer thickness. Each candidate must pass the residue checks before it contributes to the reconstruction.
+
+For two 5 cm layers over a half-space, the regression test checks 1, 5 and 20 m offsets at 0.05, 0.2 and 1 Hz. It compares each reconstruction with the direct response. The test uses both integration paths. Continue to check `receiver_accepted` for your own model. A small residual measures agreement of the sum, and cannot by itself validate every contribution separately.

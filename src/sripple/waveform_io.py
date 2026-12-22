@@ -49,7 +49,9 @@ def _formats(values):
     if isinstance(values, str):
         values = [values]
     if not isinstance(values, (list, tuple)) or not values:
-        raise WaveformExportError("Choose one or more of 'csv', 'dat', 'miniseed', 'su'.")
+        raise WaveformExportError(
+            "Choose one or more of 'csv', 'dat', 'miniseed', 'su'."
+        )
     out = []
     for name in values:
         fmt = _FORMATS.get(str(name).strip().lower().lstrip("."))
@@ -64,7 +66,12 @@ def _formats(values):
 
 def _array(value, name, ndim):
     a = np.asarray(value)
-    if a.dtype.kind not in "iuf" or a.ndim != ndim or not a.size or not np.isfinite(a).all():
+    if (
+        a.dtype.kind not in "iuf"
+        or a.ndim != ndim
+        or not a.size
+        or not np.isfinite(a).all()
+    ):
         raise WaveformExportError(
             f"{name} must contain finite real values. Export completed time traces, not frequency-domain spectra."
         )
@@ -101,24 +108,86 @@ def _check_depths(run):
     present = {i for i, group in enumerate(groups) if "depth_m" in group}
     if _depth_layout(run, len(groups), present):
         for group in groups:
-            if _array(group["depth_m"], "Receiver depth_m", 1).shape != np.shape(group["x_m"]):
-                raise WaveformExportError("Supply one depth per receiver before exporting.")
+            if _array(group["depth_m"], "Receiver depth_m", 1).shape != np.shape(
+                group["x_m"]
+            ):
+                raise WaveformExportError(
+                    "Supply one depth per receiver before exporting."
+                )
 
 
 def _depth_indices(names):
     return {
-        int(match[1]) for name in names if (match := re.fullmatch(r"group_(\d+)_depth_m", name))
+        int(match[1])
+        for name in names
+        if (match := re.fullmatch(r"group_(\d+)_depth_m", name))
     }
+
+
+_SEAL = "sripple_run_sha256"
+
+
+def _typed_digest(value):
+    """Distinguish reshaped and reinterpreted samples with identical byte streams."""
+    a = np.asarray(value)
+    digest = hashlib.sha256(json.dumps([a.dtype.str, a.shape]).encode("ascii"))
+    digest.update(np.ascontiguousarray(a))
+    return digest.hexdigest()
+
+
+def _settings_digest(payload):
+    # Normalize NumPy scalars and integer map keys as in the native JSON file.
+    payload = json.loads(
+        json.dumps(payload, allow_nan=False, default=lambda v: v.item())
+    )
+    text = json.dumps(payload, sort_keys=True, allow_nan=False, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf8")).hexdigest()
+
+
+def seal_records(payload, arrays):
+    """Bind the settings and the typed record inventory to this specific run."""
+    payload["record_layout"] = 1
+    payload["array_sha256"] = {k: _typed_digest(v) for k, v in arrays.items()}
+    arrays[_SEAL] = np.array(_settings_digest(payload))
+
+
+def _verify_settings(meta, archive, hashes):
+    version = str(meta.get("version", ""))
+    legacy = not version or re.fullmatch(
+        r"0\.(?:[0-5]\.\d+|6\.0)(?:(?:\.dev|a|b|rc)\d+)?", version
+    )
+    if legacy and "record_layout" not in meta and _SEAL not in archive.files:
+        return False
+    if (
+        meta.get("record_layout") != 1
+        or _SEAL not in archive.files
+        or set(archive.files) != set(hashes) | {_SEAL}
+        or len(archive.files) != len(hashes) + 1
+        or archive[_SEAL].item() != _settings_digest(meta)
+    ):
+        raise WaveformExportError(
+            "Checksum mismatch in the native settings, depth or array inventory. "
+            "Restore the matching, unedited JSON and NPZ files."
+        )
+    return True
 
 
 @contextmanager
 def _open_run(run):
     if isinstance(run, dict):
-        if "source" not in run or "groups" not in run or not hasattr(run["source"], "time"):
+        if (
+            "source" not in run
+            or "groups" not in run
+            or not hasattr(run["source"], "time")
+        ):
             raise WaveformExportError(
                 "Pass the result of run_simulation or a saved simulation folder. Modal curves alone have no time traces."
             )
         _check_depths(run)
+        if "_snapshot" in run:
+            from .notebook.simulation import _validate_snapshot
+
+            _validate_snapshot(run)
         yield run, run["source"].time, run["groups"], lambda i: run["groups"][i]
         return
     if not isinstance(run, (str, Path)):
@@ -137,7 +206,11 @@ def _open_run(run):
     with np.load(files[0], allow_pickle=False) as z:
         hashes = meta.get("array_sha256", {})
         count = len(meta["receiver_groups"])
-        modern = _depth_layout(meta, count, _depth_indices(z.files), _depth_indices(hashes))
+        modern = _depth_layout(
+            meta, count, _depth_indices(z.files), _depth_indices(hashes)
+        )
+
+        sealed = _verify_settings(meta, z, hashes)
 
         def array(key):
             a = z[key]
@@ -146,7 +219,12 @@ def _open_run(run):
                 raise WaveformExportError(
                     f"Missing checksum for {key}. Restore the matching native settings."
                 )
-            if expected and hashlib.sha256(np.ascontiguousarray(a)).hexdigest() != expected:
+            digest = (
+                _typed_digest(a)
+                if sealed
+                else hashlib.sha256(np.ascontiguousarray(a)).hexdigest()
+            )
+            if expected and digest != expected:
                 raise WaveformExportError(
                     f"Checksum mismatch for {key}. Restore the matching native records and settings."
                 )
@@ -160,7 +238,9 @@ def _open_run(run):
                 z_key = f"group_{i}_depth_m"
                 depths[i] = _array(array(z_key), "Receiver depth_m", 1)
                 if depths[i].shape != array(f"group_{i}_x_m").shape:
-                    raise WaveformExportError("Supply one depth per receiver before exporting.")
+                    raise WaveformExportError(
+                        "Supply one depth per receiver before exporting."
+                    )
 
         def group(i):
             fields = {k: array(f"group_{i}_{k}") for k in ("x_m", "offset_m", "traces")}
@@ -198,12 +278,22 @@ def _group(g, i, t, sx, direction, sz=0.0):
         )
     z = _array(g.get("depth_m", np.zeros_like(x)), "Receiver depth_m", 1)
     if z.shape != x.shape or not np.isfinite(sz):
-        raise WaveformExportError("Check source depth and supply one depth per receiver.")
-    if np.any((x == sx) & (z == sz)) or len(np.unique(np.column_stack([x, z]), axis=0)) != len(x):
-        raise WaveformExportError("Use distinct receiver positions away from the source.")
+        raise WaveformExportError(
+            "Check source depth and supply one depth per receiver."
+        )
+    if np.any((x == sx) & (z == sz)) or len(
+        np.unique(np.column_stack([x, z]), axis=0)
+    ) != len(x):
+        raise WaveformExportError(
+            "Use distinct receiver positions away from the source."
+        )
     offsets = _array(g["offset_m"], "Receiver offset_m", 1)
-    if offsets.shape != x.shape or not np.allclose(offsets, abs(x - sx), rtol=1e-11, atol=1e-10):
-        raise WaveformExportError("Receiver offsets disagree with source and receiver positions.")
+    if offsets.shape != x.shape or not np.allclose(
+        offsets, abs(x - sx), rtol=1e-11, atol=1e-10
+    ):
+        raise WaveformExportError(
+            "Receiver offsets disagree with source and receiver positions."
+        )
     gauge = g.get("gauge_length_m")
     return {
         "group": i,
@@ -294,7 +384,11 @@ def _dat(path, g, y, dt):
         for desc, trace in zip(descriptors, y.T):
             fp.write(desc)
             fp.write(_float32(trace).tobytes())
-    return {"format": "SEG-2 revision 1", "encoding": "IEEE float32 little-endian", "delay_s": 0.0}
+    return {
+        "format": "SEG-2 revision 1",
+        "encoding": "IEEE float32 little-endian",
+        "delay_s": 0.0,
+    }
 
 
 def _su(path, g, y, dt):
@@ -308,7 +402,9 @@ def _su(path, g, y, dt):
         raise WaveformExportError(
             f"SU holds at most 65,535 samples per trace. Got {n:,}. Shorten RECORD_DURATION_S or use SEG-2/MiniSEED."
         )
-    coords = np.array([g["source_x_m"]] + g["x_m"] + [g["source_depth_m"]] + g["depth_m"])
+    coords = np.array(
+        [g["source_x_m"]] + g["x_m"] + [g["source_depth_m"]] + g["depth_m"]
+    )
     for factor in (1, 10, 100, 1000, 10000):
         ints = np.rint(coords * factor)
         if (
@@ -343,7 +439,15 @@ def _su(path, g, y, dt):
             struct.pack_into("<ii", h, 40, -int(ints[nr + 1 + j]), -int(ints[nr + 1]))
             struct.pack_into("<h", h, 68, -factor if factor != 1 else 1)
             struct.pack_into(
-                "<hiiiiH", h, 70, -factor if factor != 1 else 1, sx, 0, int(ints[j]), 0, 1
+                "<hiiiiH",
+                h,
+                70,
+                -factor if factor != 1 else 1,
+                sx,
+                0,
+                int(ints[j]),
+                0,
+                1,
             )
             struct.pack_into("<HH", h, 114, n, us)
             struct.pack_into("<f", h, 180, dt)
@@ -444,7 +548,11 @@ def _csv(path, g, y, time):
     """One physical time sample per row, in the original receiver order."""
     columns = ["time_s"] + [
         f"R{i:04d}_x={x!r}m"
-        + (f"_z={g['depth_m'][i - 1]!r}m" if any(g["depth_m"]) or g["source_depth_m"] else "")
+        + (
+            f"_z={g['depth_m'][i - 1]!r}m"
+            if any(g["depth_m"]) or g["source_depth_m"]
+            else ""
+        )
         + f" [{g['unit']}]"
         for i, x in enumerate(g["x_m"], 1)
     ]
@@ -464,7 +572,12 @@ _WRITERS = {"csv": _csv, "dat": _dat, "su": _su, "miniseed": _miniseed}
 def _validate_export(meta, time, available, groups):
     """Validate common inputs before creating an output folder."""
     t = _array(time, "Time samples", 1)
-    if len(t) < 2 or t[0] != 0 or t[1] <= 0 or not np.allclose(np.diff(t), t[1], rtol=1e-9, atol=0):
+    if (
+        len(t) < 2
+        or t[0] != 0
+        or t[1] <= 0
+        or not np.allclose(np.diff(t), t[1], rtol=1e-9, atol=0)
+    ):
         raise WaveformExportError(
             "Waveform export needs a uniform, increasing time grid starting at 0 seconds. Use the unmodified simulation."
         )
@@ -472,7 +585,9 @@ def _validate_export(meta, time, available, groups):
     sx = float(meta["source_x_m"])
     direction = meta.get("source_direction", "vertical")
     if not np.isfinite(sx) or direction not in ("vertical", "radial", "transverse"):
-        raise WaveformExportError("Check the source coordinate and direction in the simulation.")
+        raise WaveformExportError(
+            "Check the source coordinate and direction in the simulation."
+        )
     if groups is None:
         groups = list(range(len(available)))
     if (
@@ -515,7 +630,12 @@ def _write(run, root, formats, groups, strict):
                 i = int(index)
                 try:
                     g, y = _group(
-                        get_group(i), i, t, sx, direction, float(meta.get("source_depth_m", 0.0))
+                        get_group(i),
+                        i,
+                        t,
+                        sx,
+                        direction,
+                        float(meta.get("source_depth_m", 0.0)),
                     )
                 except (KeyError, ValueError, TypeError) as exc:
                     report["errors"].append(f"Group {i}: {exc}")
@@ -526,12 +646,19 @@ def _write(run, root, formats, groups, strict):
                     try:
                         info = _WRITERS[fmt](file, g, y, t if fmt == "csv" else dt)
                         report["files"].append(
-                            dict(name=file.name, group=i, bytes=file.stat().st_size, **info)
+                            dict(
+                                name=file.name,
+                                group=i,
+                                bytes=file.stat().st_size,
+                                **info,
+                            )
                         )
                     except Exception as exc:
                         if file.exists():
                             file.unlink()
-                        report["errors"].append(f"Group {i} ({g['label']}), .{fmt}: {exc}")
+                        report["errors"].append(
+                            f"Group {i} ({g['label']}), .{fmt}: {exc}"
+                        )
                 del y
             if report["errors"] and strict:
                 raise WaveformExportError(
@@ -551,7 +678,12 @@ def _write(run, root, formats, groups, strict):
 
 
 def export_waveforms(
-    simulation, folder=None, *, formats=("dat", "miniseed", "su"), groups=None, strict=True
+    simulation,
+    folder=None,
+    *,
+    formats=("dat", "miniseed", "su"),
+    groups=None,
+    strict=True,
 ):
     """Export a simulation result or saved simulation folder into a fresh subfolder.
 
@@ -570,7 +702,9 @@ def export_waveforms(
         raise WaveformExportError("Choose strict=True or strict=False.")
     if folder is None:
         if not isinstance(simulation, (str, Path)):
-            raise WaveformExportError("Provide an output folder for an in-memory simulation.")
+            raise WaveformExportError(
+                "Provide an output folder for an in-memory simulation."
+            )
         folder = Path(simulation)
         if folder.name == "simulation_records.npz":
             folder = folder.parent

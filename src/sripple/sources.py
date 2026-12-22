@@ -119,8 +119,20 @@ def _source_kind(kind, custom_periodic):
     return kind
 
 
+def _last_bin(max_frequency, n, sample_interval):
+    # Work in Fourier bin numbers to include decimal endpoints that round
+    # differently in rfftfreq. The allowance is only a few arithmetic ulps.
+    cutoff = max_frequency * (n * sample_interval)
+    return int(np.floor(cutoff + 4 * np.spacing(cutoff)))
+
+
 def _sample_count(
-    record_duration, sample_interval, max_frequency, center_time, taper_fraction, amplitude_floor
+    record_duration,
+    sample_interval,
+    max_frequency,
+    center_time,
+    taper_fraction,
+    amplitude_floor,
 ):
     """Check the time grid and filtering limits before allocating arrays."""
     n = int(round(record_duration / sample_interval))
@@ -142,8 +154,10 @@ def _sample_count(
         raise ValueError("taper_fraction must be in [0,1)")
     if not np.isfinite(amplitude_floor) or not 0 <= amplitude_floor < 1:
         raise ValueError("amplitude_floor must be in [0,1)")
-    if max_frequency < 1 / record_duration:
-        raise ValueError("Record is too short to contain a nonzero frequency below max_frequency")
+    if _last_bin(max_frequency, n, sample_interval) < 1:
+        raise ValueError(
+            "Record is too short to contain a nonzero frequency below max_frequency"
+        )
     return n
 
 
@@ -157,9 +171,13 @@ def _ormsby(f, ormsby_corners, center_time, n, sample_interval, parameters):
         or np.any(np.diff(corners) <= 0)
         or corners[-1] >= f[-1]
     ):
-        raise ValueError("Ormsby requires four increasing positive corners below Nyquist")
+        raise ValueError(
+            "Ormsby requires four increasing positive corners below Nyquist"
+        )
     a, b, c, d = corners
-    amplitude = np.minimum(np.clip((f - a) / (b - a), 0, 1), np.clip((d - f) / (d - c), 0, 1))
+    amplitude = np.minimum(
+        np.clip((f - a) / (b - a), 0, 1), np.clip((d - f) / (d - c), 0, 1)
+    )
     spectrum = amplitude * np.exp(2j * np.pi * f * center_time)
     spectrum[0] = spectrum[-1] = 0.0
     raw = np.fft.irfft(np.conj(spectrum), n=n) / sample_interval
@@ -194,7 +212,15 @@ class _SamplingGrid:
 
 
 def _sample_waveform(
-    kind, grid, center_time, frequency, duration, chirp_start, chirp_end, ormsby_corners, custom
+    kind,
+    grid,
+    center_time,
+    frequency,
+    duration,
+    chirp_start,
+    chirp_end,
+    ormsby_corners,
+    custom,
 ):
     """Sample the requested pulse before peak normalization or band limiting."""
     t, f = grid.time, grid.frequency
@@ -222,7 +248,10 @@ def _sample_waveform(
         raw = -q * np.exp(-0.5 * q * q)
     elif kind == "sinusoid":
         if not np.isclose(
-            frequency * record_duration, round(frequency * record_duration), rtol=1e-10, atol=1e-10
+            frequency * record_duration,
+            round(frequency * record_duration),
+            rtol=1e-10,
+            atol=1e-10,
         ):
             raise ValueError(
                 "A periodic sinusoid must have an integer number of cycles in the record; otherwise choose sine_burst"
@@ -234,17 +263,27 @@ def _sample_waveform(
         chirp_start = positive_scalar(chirp_start, "chirp_start")
         chirp_end = positive_scalar(chirp_end, "chirp_end")
         if not chirp_start < chirp_end < f[-1]:
-            raise ValueError("Chirp frequencies must be positive, increasing and below Nyquist")
-        phase = 2 * np.pi * (chirp_start * u + 0.5 * (chirp_end - chirp_start) * u * u / duration)
+            raise ValueError(
+                "Chirp frequencies must be positive, increasing and below Nyquist"
+            )
+        phase = (
+            2
+            * np.pi
+            * (chirp_start * u + 0.5 * (chirp_end - chirp_start) * u * u / duration)
+        )
         raw = window * np.sin(phase)
-        parameters.update(chirp_start_hz=float(chirp_start), chirp_end_hz=float(chirp_end))
+        parameters.update(
+            chirp_start_hz=float(chirp_start), chirp_end_hz=float(chirp_end)
+        )
     elif kind == "ormsby":
-        raw, amplitude = _ormsby(f, ormsby_corners, center_time, n, sample_interval, parameters)
+        raw, amplitude = _ormsby(
+            f, ormsby_corners, center_time, n, sample_interval, parameters
+        )
     else:
         if not callable(custom):
             raise ValueError("custom source requires custom(time_s)")
         try:
-            raw = np.asarray(custom(t.copy()))
+            raw = real_coordinates(custom(t.copy()), "custom source")
         except Exception as error:
             raise ValueError("custom(time_s) failed: " + str(error)) from error
         parameters["custom_function"] = getattr(custom, "__name__", "callable")
@@ -255,9 +294,13 @@ def _force_spectrum(
     raw, t, f, kind, peak_force, sample_interval, frequency, record_duration, amplitude
 ):
     """Normalize the requested waveform and enforce analytical spectral zeros."""
-    raw = np.asarray(raw)
-    if raw.shape != t.shape or np.iscomplexobj(raw) or not np.isfinite(raw).all():
-        raise ValueError("The source function must return one finite real value per time sample")
+    # Widen before abs, division or multiplication. In particular,
+    # abs(int16(-32768)) wraps in int16, and float16 saturates at 65504.
+    raw = real_coordinates(raw, "source waveform")
+    if raw.shape != t.shape or not np.isfinite(raw).all():
+        raise ValueError(
+            "The source function must return one finite real value per time sample"
+        )
     peak = float(np.max(abs(raw)))
     if peak <= 0:
         raise ValueError("The source waveform is identically zero")
@@ -273,7 +316,14 @@ def _force_spectrum(
 
 
 def _filter_spectrum(
-    spectrum, f, n, sample_interval, max_frequency, peak_force, taper_fraction, amplitude_floor
+    spectrum,
+    f,
+    n,
+    sample_interval,
+    max_frequency,
+    peak_force,
+    taper_fraction,
+    amplitude_floor,
 ):
     """Apply the user band and return the force, active bins and diagnostics."""
     original = spectrum.copy()
@@ -281,7 +331,7 @@ def _filter_spectrum(
     spectrum[-1] = 0.0
     # Compare the original positive-frequency spectrum on both sides
     # of the cutoff before applying optional tapering or amplitude pruning.
-    beyond = f > np.nextafter(float(max_frequency), np.inf)
+    beyond = np.arange(len(f)) > _last_bin(max_frequency, n, sample_interval)
     positive_peak = float(np.max(abs(original[1:])))
     omitted = float(np.max(abs(original[beyond]), initial=0.0))
     omitted_fraction = omitted / positive_peak if positive_peak else 0.0
@@ -290,7 +340,9 @@ def _filter_spectrum(
     if taper_fraction > 0:
         start = max_frequency * (1 - taper_fraction)
         roll = (f > start) & ~beyond
-        band[roll] = 0.5 * (1 + np.cos(np.pi * (f[roll] - start) / (max_frequency - start)))
+        band[roll] = 0.5 * (
+            1 + np.cos(np.pi * (f[roll] - start) / (max_frequency - start))
+        )
     spectrum *= band
     maximum = float(np.max(abs(spectrum)))
     spectrum[abs(spectrum) < amplitude_floor * maximum] = 0.0
@@ -513,7 +565,9 @@ def prepare_source(
     return SampledSource(kind, t, requested, used, f, spectrum, active, metadata)
 
 
-def synthesize_source_records(transfer, frequencies, source, *, derivative_order=0, profile=None):
+def synthesize_source_records(
+    transfer, frequencies, source, *, derivative_order=0, profile=None
+):
     """Apply the actual source spectrum and produce real time records.
 
     Parameters
@@ -557,7 +611,9 @@ def synthesize_source_records(transfer, frequencies, source, *, derivative_order
     if f.shape != source.active_frequencies.shape or not np.allclose(
         f, source.active_frequencies, rtol=1e-12, atol=1e-12
     ):
-        raise ValueError("Transfer frequencies must match the active source frequencies")
+        raise ValueError(
+            "Transfer frequencies must match the active source frequencies"
+        )
     if H.ndim != 2 or H.shape[0] != len(f) or not np.isfinite(H).all():
         raise ValueError("transfer must be a finite (frequency, receiver) array")
     derivative_order = integer_limit(derivative_order, "derivative_order", 0)
@@ -569,7 +625,9 @@ def synthesize_source_records(transfer, frequencies, source, *, derivative_order
     # SRipple uses exp(-i*w*t). Each derivative contributes -i*w. Conjugate
     # for NumPy's positive-sign inverse and undo the source transform's dt.
     response = (
-        H * source.spectrum[source.active, None] * (-2j * np.pi * f[:, None]) ** derivative_order
+        H
+        * source.spectrum[source.active, None]
+        * (-2j * np.pi * f[:, None]) ** derivative_order
     )
     full = np.zeros((len(source.frequency), H.shape[1]), complex)
     full[source.active] = response

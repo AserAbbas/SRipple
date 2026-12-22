@@ -1,5 +1,14 @@
 # SRipple changes
 
+## 0.6.1
+
+- Check the actual resolution of finite layers and water during adaptive modal calculations. Very coarse inputs that exhausted the refinement budget now report unverified results. Recheck earlier modal calculations that used a coarse user-defined mesh.
+- Follow tracked branches in the optional dispersion overlay. Preserve mode identities when sorting, plotting and comparing with continuum roots. Reject mismatched reference seeds or damping. Report an unresolved pick for tied maxima at different velocities.
+- Stabilize the decomposition of thin layers at long wavelengths. Check additional poles on both the wavelength and layer-thickness scales. Keep the original reconstruction and quadrature tolerances.
+- Verify the reduced modal calculation against the original eigenproblem and fall back to a dense solve when necessary. Check critical wavenumbers and Love-wave cutoffs. Preserve missing modes in plots.
+- Keep the executed source and acquisition settings with the records. Check current native files for inconsistent metadata, dimensions, sample types and changed samples. Reject incomplete damped modal archives. Preserve resolved Kelvin–Voigt loss ratios on reload and require a Boolean overwrite flag.
+- Account for exact upper Fourier bins, full-scale signed integer sources, edited cache entries, repeated frequencies and mixed receiver groups. Require ObsPy 1.5.2 or newer for the tested waveform export environment.
+
 ## 0.6.0
 
 - Simulate sources and receivers below the ground or seabed and in water. Save the depths with the waveforms. See [Depth conventions](DEPTH.md).

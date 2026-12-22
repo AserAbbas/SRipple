@@ -308,8 +308,13 @@ def simulate(
 
     def report_progress(event):
         if event["phase"] == "synthetic_frequency_finished":
+            prefix = (
+                f"Group set {event['domain_index'] + 1}/{event['domain_count']} | "
+                if event.get("domain_count", 1) > 1 else ""
+            )
+            status = "reused" if event.get("reused") else "solved"
             progress.text(
-                f"{event['index'] + 1}/{event['count']} new frequencies; {event['frequency']:g} Hz"
+                f"{prefix}frequency {event['index'] + 1}/{event['count']} | {event['frequency']:g} Hz {status}"
             )
 
     try:
@@ -332,7 +337,9 @@ def simulate(
         raise
     progress.done(
         f"{simulation_result['solved_frequencies']} frequencies solved; "
-        f"{simulation_result['reused_frequencies']} reused; {simulation_result['elapsed_seconds']:.2f} s"
+        f"{simulation_result['reused_frequencies']} fully reused. "
+        f"{simulation_result['solved_integrations']} integrations and "
+        f"{simulation_result['reused_integrations']} cache hits in {simulation_result['elapsed_seconds']:.2f} s"
     )
 
     # Inspect the most expensive frequency. All stages and frequencies are exported.
@@ -349,9 +356,10 @@ def simulate(
     modal_reference = None
     dry_result = None
     if RUN_TIGHTER_CHECK:
-        tighter_report = sim.tighter_check(
-            simulation_result, max_seconds=MAX_STAGE_SECONDS, max_samples=MAX_WAVENUMBER_SAMPLES
-        )
+        with Loading("Repeating selected frequencies with tighter tolerances"):
+            tighter_report = sim.tighter_check(
+                simulation_result, max_seconds=MAX_STAGE_SECONDS, max_samples=MAX_WAVENUMBER_SAMPLES
+            )
         ui.table(
             "Extra tighter integration",
             ["Group", "Largest relative change"],
@@ -407,19 +415,20 @@ def simulate(
         if dry_groups:
             wet_profile = simulation_result["profile"]
             dry_profile = replace(wet_profile, water=None)
-            dry_result = sim.run_simulation(
-                dry_profile,
-                dry_groups,
-                simulation_result["source"],
-                source_x_m=simulation_result["source_x_m"],
-                source_depth_m=SOURCE_DEPTH_M,
-                source_direction=simulation_result["source_direction"],
-                rtol=INTEGRATION_RTOL,
-                max_refine=MAX_REFINEMENTS,
-                max_samples=MAX_WAVENUMBER_SAMPLES,
-                max_seconds=MAX_STAGE_SECONDS,
-                cache=response_cache,
-            )
+            with Loading("Running the dry comparison"):
+                dry_result = sim.run_simulation(
+                    dry_profile,
+                    dry_groups,
+                    simulation_result["source"],
+                    source_x_m=simulation_result["source_x_m"],
+                    source_depth_m=SOURCE_DEPTH_M,
+                    source_direction=simulation_result["source_direction"],
+                    rtol=INTEGRATION_RTOL,
+                    max_refine=MAX_REFINEMENTS,
+                    max_samples=MAX_WAVENUMBER_SAMPLES,
+                    max_seconds=MAX_STAGE_SECONDS,
+                    cache=response_cache,
+                )
             ui.notice(
                 "Dry comparison complete. Pressure groups are excluded because they require water."
             )

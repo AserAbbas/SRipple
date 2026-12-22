@@ -45,6 +45,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e ".[test]" "coverage>=7"
       - run: python -m pip check
+      - name: Check the installed waveform reader
+        run: python -c "from obspy import read, Stream, Trace"
       - name: Verify the console command and the Python module entry point
         run: |
           sripple --version

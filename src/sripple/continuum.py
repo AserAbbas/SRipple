@@ -22,8 +22,17 @@ import scipy.linalg as la
 from scipy.optimize import root
 
 from . import control as _control
+from ._waveform_checks import real_coordinates
 from .control import checkpoint, controlled
-from .profile import SeabedProfile, complex_speeds
+from .profile import (
+    SeabedProfile,
+    _boolean,
+    _damping_ratio,
+    _integer_count,
+    _positive_scalar,
+    _real_scalar,
+    complex_speeds,
+)
 from .provenance import run_metadata
 
 # Preserve the historical continuum.CalculationInterrupted exception type.
@@ -77,20 +86,11 @@ class ContinuumOptions:
             "attenuation_rtol",
             "attenuation_atol_over_k",
         ):
-            value = float(getattr(self, name))
-            if not np.isfinite(value) or value <= 0:
-                raise ValueError(name + " must be positive and finite")
+            object.__setattr__(self, name, _positive_scalar(getattr(self, name), name))
         if self.max_relative_shift >= 1 or self.branch_fraction >= 0.5:
             raise ValueError("max_relative_shift must be < 1; branch_fraction must be < 0.5")
         for name in ("max_evaluations", "max_unknowns"):
-            value = getattr(self, name)
-            if (
-                isinstance(value, (bool, np.bool_))
-                or not np.isfinite(value)
-                or int(value) != value
-                or value < 2
-            ):
-                raise ValueError(name + " must be an integer >= 2")
+            object.__setattr__(self, name, _integer_count(getattr(self, name), name, 2))
 
 
 @dataclass
@@ -407,12 +407,18 @@ def solve_continuum_modes(
     options = ContinuumOptions() if options is None else options
     if not isinstance(options, ContinuumOptions):
         raise TypeError("options must be ContinuumOptions")
-    f = np.asarray(frequencies, float)
+    strict = _boolean(strict, "strict")
+    f = real_coordinates(frequencies, "frequencies").copy()
     if f.ndim != 1 or not len(f) or not np.isfinite(f).all() or np.any(f <= 0):
         raise ValueError("frequencies must be a nonempty positive finite 1D array")
-    if not np.isfinite(damping) or not 0 <= damping < 0.5:
-        raise ValueError("damping must be a finite ratio in [0, 0.5)")
-    guesses = np.asarray(wavenumber_guesses, complex)
+    damping = _damping_ratio(damping)
+    raw = np.asarray(wavenumber_guesses)
+    if raw.dtype.kind not in "iufc" or (
+        not isinstance(wavenumber_guesses, np.ndarray)
+        and any(isinstance(v, (bool, np.bool_)) for v in np.asarray(wavenumber_guesses, object).flat)
+    ):
+        raise ValueError("wavenumber_guesses must be numeric, without booleans.")
+    guesses = raw.astype(complex, copy=True)
     if guesses.ndim == 1 and len(f) == 1:
         guesses = guesses[None, :]
     if guesses.ndim != 2 or guesses.shape[0] != len(f):
@@ -568,8 +574,9 @@ def mode_shape(result, frequency_index, mode_index, depths=None, *, max_depth=No
     frequency_index : int
         Zero-based frequency row index, not a frequency in Hz.
     mode_index : int
-        Zero-based local elastic rank (0 is the slowest elastic seed at that
-        frequency), not a globally tracked branch identity.
+        Zero-based column of the original seed array. Seed order and empty
+        columns are preserved. Use the parent modal result for elastic rank
+        or branch identity when those are available.
     depths : array_like or None, optional
         Default: None.
         Strictly increasing nonnegative depths in m below seabed; supplied
@@ -601,7 +608,7 @@ def mode_shape(result, frequency_index, mode_index, depths=None, *, max_depth=No
         (frequency_index, "frequency_index", len(result.frequency)),
         (mode_index, "mode_index", result.accepted.shape[1]),
     ):
-        if isinstance(value, (bool, np.bool_)) or int(value) != value or not 0 <= value < size:
+        if _integer_count(value, name, minimum=0) >= size:
             raise ValueError(name + " is out of range")
     i, j = int(frequency_index), int(mode_index)
     if not result.accepted[i, j]:
@@ -614,15 +621,14 @@ def mode_shape(result, frequency_index, mode_index, depths=None, *, max_depth=No
         end = (
             max(30.0, edges[-1] + 2 * result.profile.halfspace.vs / f)
             if max_depth is None
-            else float(max_depth)
+            else _positive_scalar(max_depth, "max_depth")
         )
         if not np.isfinite(end) or end <= edges[-1]:
             raise ValueError("max_depth must extend below all finite layers")
-        if isinstance(samples, (bool, np.bool_)) or int(samples) != samples or samples < 3:
-            raise ValueError("samples must be an integer >= 3")
+        samples = _integer_count(samples, "samples", minimum=3)
         z = np.unique(np.r_[np.linspace(0, end, int(samples)), edges])
     else:
-        z = np.asarray(depths, float)
+        z = real_coordinates(depths, "depths")
         if (
             z.ndim != 1
             or not len(z)
@@ -707,7 +713,7 @@ def displacement_snapshot(shape, offsets, *, phase_radians=0.0):
     """
     if not isinstance(shape, ModeShape):
         raise TypeError("shape must be a ModeShape")
-    x = np.asarray(offsets, float)
+    x = real_coordinates(offsets, "offsets")
     if (
         x.ndim != 1
         or not len(x)
@@ -716,7 +722,6 @@ def displacement_snapshot(shape, offsets, *, phase_radians=0.0):
         or np.any(np.diff(x) <= 0)
     ):
         raise ValueError("offsets must be nonnegative finite and strictly increasing")
-    if not np.isfinite(phase_radians):
-        raise ValueError("phase_radians must be finite")
+    phase_radians = _real_scalar(phase_radians, "phase_radians")
     wave = np.exp(1j * shape.wavenumber * x - 1j * phase_radians)
     return (shape.ux[:, None] * wave).real, (shape.uz[:, None] * wave).real

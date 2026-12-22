@@ -18,7 +18,7 @@ from scipy.optimize import brentq
 
 from . import _love_matching as matching
 from .control import checkpoint, controlled
-from .profile import complex_moduli
+from .profile import _boolean, _damping_ratio, _integer_count, _positive_scalar, complex_moduli
 
 
 @dataclass(frozen=True)
@@ -89,9 +89,7 @@ class LoveOptions:
             "minimum_continuation_step",
             "derivative_rtol",
         ):
-            value = getattr(self, key)
-            if not np.isfinite(value) or value <= 0:
-                raise ValueError(key + " must be positive and finite")
+            object.__setattr__(self, key, _positive_scalar(getattr(self, key), key))
         if (
             self.phase_step > np.pi / 4
             or self.continuation_step > 1
@@ -108,18 +106,12 @@ class LoveOptions:
             value = getattr(self, key)
             if key == "max_modes" and value is None:
                 continue
-            if (
-                isinstance(value, (bool, np.bool_))
-                or not np.isfinite(value)
-                or int(value) != value
-                or value < 1
-            ):
-                raise ValueError(key + " must be a positive integer")
+            object.__setattr__(self, key, _integer_count(value, key))
         steps = self.frequency_rescue_steps
         if isinstance(steps, (str, bytes)) or not hasattr(steps, "__iter__"):
             raise ValueError("frequency_rescue_steps must be a sequence of relative offsets")
-        steps = tuple(float(value) for value in steps)
-        if any(not np.isfinite(value) or value <= 0 or value > 0.05 for value in steps):
+        steps = tuple(_positive_scalar(value, "frequency_rescue_steps") for value in steps)
+        if any(value > 0.05 for value in steps):
             raise ValueError("frequency_rescue_steps values must satisfy 0 < d <= 0.05")
         object.__setattr__(self, "frequency_rescue_steps", steps)
 
@@ -215,11 +207,15 @@ def sh_surface_green(profile, wavenumbers, omega, *, damping=0.0):
     existing P-SV Green functions. Water is ignored only by this SH component.
     This function alone is not a 3-D point-force Green response.
     """
-    if not np.isfinite(omega) or omega <= 0 or not np.isfinite(damping) or not 0 <= damping < 0.5:
-        raise ValueError("omega must be positive; damping must be a finite ratio in [0, 0.5)")
+    omega = _positive_scalar(omega, "omega")
+    damping = _damping_ratio(damping)
+    if not isinstance(wavenumbers, np.ndarray) and any(
+        isinstance(x, (bool, np.bool_)) for x in np.asarray(wavenumbers, dtype=object).flat
+    ):
+        raise ValueError("wavenumbers must be finite real or complex numbers, without booleans")
     k = np.asarray(wavenumbers)
-    if not np.isfinite(k).all():
-        raise ValueError("wavenumbers must be finite")
+    if not k.size or k.dtype.kind not in "iufc" or not np.isfinite(k).all():
+        raise ValueError("wavenumbers must be finite real or complex numbers")
     u, t, scale, _ = _surface_state(profile, k, omega, damping)
     return -u / (scale * t)
 
@@ -307,6 +303,19 @@ def _fast_phase(profile, k, w):
     return phase
 
 
+def _phase_count(phase):
+    """Count propagating branches strictly below the half-space cutoff."""
+    # A phase exactly at n*pi gives zero vertical decay at the endpoint.
+    # Treat rounding to either side of the same integer consistently for
+    # both phase calculations. A genuinely distinct count must still fail.
+    turns = phase / np.pi
+    nearest = round(turns)
+    on_cutoff = abs(turns - nearest) <= 64 * np.finfo(float).eps * max(1, abs(turns))
+    if on_cutoff:
+        return max(0, nearest), int(nearest >= 0)
+    return max(0, int(np.floor(turns)) + 1), 0
+
+
 def _elastic_roots(profile, w, options, step_factor=1.0):
     hs = profile.halfspace
     vmin = profile.vs_min
@@ -321,14 +330,16 @@ def _elastic_roots(profile, w, options, step_factor=1.0):
             cache[float(k)] = float(_fast_phase(profile, [k], w)[0])
         return cache[float(k)]
 
-    endpoint = phase(lo)
-    count = max(0, int(np.floor(endpoint / np.pi)) + 1)
+    count, cutoff = _phase_count(phase(lo))
     if options.max_modes is not None and count > options.max_modes:
         raise LoveError(
             f"Found {count} possible Love modes; increase max_modes or use None for automatic counting"
         )
+    # Check the phase budget and independent count before bracketing roots.
+    reference = float(_elastic_phase(profile, [lo], w, options, 0.5)[0])
+    if _phase_count(reference)[0] != count:
+        raise LoveError("Love mode count changed under phase refinement")
     roots = []
-    cutoff = 0
     for rank in range(count):
         checkpoint("love_elastic_root", rank=rank, count=count)
 
@@ -347,9 +358,6 @@ def _elastic_roots(profile, w, options, step_factor=1.0):
     # root intervals. It is vectorized over all modes, not rerun in every
     # scalar root iteration. Surface phase itself is ill-conditioned exactly
     # at a buried-mode zero, so validate brackets, not its value at the zero.
-    reference = float(_elastic_phase(profile, [lo], w, options, 0.5)[0])
-    if max(0, int(np.floor(reference / np.pi)) + 1) != count:
-        raise LoveError("Love mode count changed under phase refinement")
     if len(roots):
         gap = matching.separation(roots)
         width = np.minimum(5e-12 * np.maximum(abs(roots), 1e-12), 0.001 * gap)
@@ -838,11 +846,17 @@ def compute_love_modes(
         raise TypeError("options must be LoveOptions")
     if 2 * len(profile.layers) + 1 > options.max_boundary_unknowns:
         raise LoveError("SH interface unknown limit exceeded")
-    f = np.atleast_1d(np.asarray(frequencies, float))
-    if f.ndim != 1 or not f.size or not np.isfinite(f).all() or np.any(f <= 0):
-        raise ValueError("frequencies must be positive finite values")
-    if not np.isfinite(damping) or not 0 <= damping < 0.5:
-        raise ValueError("damping must be a finite ratio in [0, 0.5)")
+    strict = _boolean(strict, "strict")
+    damping = _damping_ratio(damping)
+    # Retain scalar convenience while checking each value before coercion.
+    if np.isscalar(frequencies):
+        frequencies = [frequencies]
+    try:
+        f = np.array([_positive_scalar(v, "frequencies") for v in frequencies], dtype=float)
+    except TypeError as error:
+        raise ValueError("frequencies must be a nonempty sequence of positive Hz") from error
+    if not f.size:
+        raise ValueError("frequencies must be a nonempty sequence of positive Hz")
     rows = []
     cache = {}
     all_ok = True
@@ -851,11 +865,16 @@ def compute_love_modes(
     has_loss = any(
         (damping if m.ds is None else m.ds) > 0 for m in profile.layers + (profile.halfspace,)
     )
+    distinct = len(np.unique(f))
     for i, frequency in enumerate(f):
         if float(frequency) in cache:
             rows.append(cache[float(frequency)])
             continue
-        checkpoint("love_frequency_started", frequency=float(frequency), index=i, count=len(f))
+        progress = dict(
+            frequency=float(frequency), index=len(cache), count=distinct,
+            input_index=i, requested_rows=len(f),
+        )
+        checkpoint("love_frequency_started", **progress)
         w = 2 * np.pi * frequency
         if not np.isfinite(w):
             raise ValueError("frequency is too large")
@@ -877,7 +896,7 @@ def compute_love_modes(
         item = (row, discovery)
         rows.append(item)
         cache[float(frequency)] = item
-        checkpoint("love_frequency_finished", frequency=float(frequency), index=i, count=len(f))
+        checkpoint("love_frequency_finished", **progress)
     width = max(len(row) for row, check in rows)
     shape = (len(f), width)
     elastic = np.full(shape, np.nan)
@@ -1018,19 +1037,13 @@ def love_mode_shape(result, *, frequency_index=0, mode_index=0, max_depth=None, 
         (frequency_index, "frequency_index", len(result.frequency)),
         (mode_index, "mode_index", result.accepted.shape[1]),
     ]:
-        if (
-            isinstance(value, (bool, np.bool_))
-            or not np.isfinite(value)
-            or int(value) != value
-            or not 0 <= value < limit
-        ):
+        if _integer_count(value, name, minimum=0) >= limit:
             raise ValueError(name + " is outside the result")
     frequency_index = int(frequency_index)
     mode_index = int(mode_index)
     if not result.accepted[frequency_index, mode_index]:
         raise LoveError("Selected Love mode is not accepted")
-    if isinstance(points, bool) or not np.isfinite(points) or int(points) != points or points < 3:
-        raise ValueError("points must be an integer >=3")
+    points = _integer_count(points, "points", minimum=3)
     p = result.profile
     k = result.complex_wavenumber[frequency_index, mode_index]
     f = result.frequency[frequency_index]
@@ -1041,7 +1054,11 @@ def love_mode_shape(result, *, frequency_index=0, mode_index=0, max_depth=None, 
     boundary = matching.Boundary(p, w, result.damping, 1.0, qh)
     vector, _residual = boundary.mode()
     base = sum(layer.thickness for layer in p.layers)
-    end = base + max(10.0, 3 / max(qh.real, 1e-12)) if max_depth is None else float(max_depth)
+    end = (
+        base + max(10.0, 3 / max(qh.real, 1e-12))
+        if max_depth is None
+        else _positive_scalar(max_depth, "max_depth")
+    )
     if not np.isfinite(end) or end <= base:
         raise ValueError("max_depth must extend below all finite layers")
     depth = list(np.linspace(0, end, int(points)))

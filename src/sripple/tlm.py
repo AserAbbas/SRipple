@@ -143,6 +143,10 @@ class MeshOptions:
     max_dof : int or None, default None
         Positive maximum dense matrix dimension, checked before allocation.
         None supplies no matrix-size cap at this level.
+    min_elements_per_layer, min_water_elements : int, default 1
+        Minimum elements per finite solid layer and across the water column.
+        The accuracy controller raises these floors to test thin layers even
+        when changing the wavelength criterion leaves one element in place.
     
     Notes
     -----
@@ -161,6 +165,8 @@ class MeshOptions:
     max_dof: Optional[int] = None  # checked before allocating the dense system matrices
     pml_growth: float = 1.5
     design_frequency_hz: Optional[float] = None
+    min_elements_per_layer: int = 1
+    min_water_elements: int = 1
 
     @classmethod
     def for_profile(cls, profile, frequencies, **options):
@@ -189,7 +195,7 @@ class MeshOptions:
             raise ValueError("pml_growth must be finite and greater than one")
         if self.max_dof is not None:
             object.__setattr__(self, "max_dof", _integer_count(self.max_dof, "max_dof"))
-        for name in ("order", "n_pml"):
+        for name in ("order", "n_pml", "min_elements_per_layer", "min_water_elements"):
             object.__setattr__(self, name, _integer_count(getattr(self, name), name))
         if self.water_mesh not in ("graded", "conservative"):
             raise ValueError("water_mesh must be 'graded' or 'conservative'")
@@ -230,14 +236,21 @@ def _element_sizes(
     opts: MeshOptions,
     first: float,
     growth: float,
+    *,
+    water: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Element sizes for consecutive segments (thickness, local shear or sound
     speed), starting at the reference surface (the seabed) and growing
     geometrically, capped by the local wavelength criterion."""
     sizes, seg = [], []
     s = first
+    minimum = opts.min_water_elements if water else opts.min_elements_per_layer
     for i, (h, c) in enumerate(segments):
         cap = c / (f_max * opts.elements_per_wavelength)
+        # Local thickness cap keeps refinement of thin layers local. Preserve
+        # the original grading for fixed meshes and for thick layers.
+        if minimum > 1:
+            cap = min(cap, h / minimum)
         z = 0.0
         while z < h:
             if len(sizes) % 64 == 0:
@@ -362,7 +375,9 @@ def _assemble(
             wopts = replace(opts, elements_per_wavelength=opts.water_elements_per_wavelength)
             fkw = 1.0 / (wopts.elements_per_wavelength * 1.5)
             wfirst, wgrowth = lam_min * fkw * np.exp(fkw), np.exp(fkw)
-        fsizes, _ = _element_sizes([(wat.depth, cap_speed)], f_max, wopts, wfirst, wgrowth)
+        fsizes, _ = _element_sizes(
+            [(wat.depth, cap_speed)], f_max, wopts, wfirst, wgrowth, water=True
+        )
     total_dof = nd - 2 + (0 if fsizes is None else len(fsizes) * d)
     if opts.max_dof is not None and total_dof > opts.max_dof:
         raise MeshLimitError(f"Mesh needs {total_dof} unknowns; configured limit is {opts.max_dof}")
@@ -617,7 +632,8 @@ def _elastic_selection(sys_e: _System, f: float, vmin: float, vmax: float, *, re
     (k^2 values, right vectors, left vectors, count of borderline rejections, nearest elastic gaps)."""
     w = 2 * np.pi * f
     solver = _reduced_eig if reduced else _eig
-    lam_e, VRe, VLe = solver(sys_e.operator(w), -sys_e.K2, True)
+    Ae, Be = sys_e.operator(w), -sys_e.K2
+    lam_e, VRe, VLe = solver(Ae, Be, True)
     k = np.sqrt(lam_e.astype(complex))
     ok, discarded = _elastic_mask(k, w, vmin, vmax)
     idx = np.where(ok)[0]
@@ -629,8 +645,9 @@ def _elastic_selection(sys_e: _System, f: float, vmin: float, vmax: float, *, re
         distance[i] = np.inf
         gap[j] = np.min(np.where(np.isfinite(distance), distance, np.inf))
     if reduced:
-        from ._reduced import ReductionRejected
+        from ._reduced import ReductionRejected, check_projection
 
+        check_projection(Ae, Be, lam_e, VRe, VLe, idx)
         # A nearly coincident pair or a root on a search boundary may
         # change the elastic mode count or rank under small perturbations.
         if discarded or np.any(gap < 1.0e-4 * abs(k[idx])):
@@ -764,7 +781,7 @@ def _solve_damped(
     diag["sparse_fallback"] = int(damped_solver == "sparse" and candidate is None)
     if candidate is None:
         solver = _reduced_eig if reduced else _eig
-        lam_T, VRT, VLT = solver(Ad, Bd, amplitudes or damped_solver == "auto")
+        lam_T, VRT, VLT = solver(Ad, Bd, amplitudes or reduced)
         diag["eig_solves"] += 1
         pick, conf, ratio = _assign(lam_T, lam0 + slope)
     else:
@@ -773,6 +790,10 @@ def _solve_damped(
         from ._reduced import ReductionRejected
 
         raise ReductionRejected("assignment")
+    if reduced:
+        from ._reduced import check_projection
+
+        check_projection(Ad, Bd, lam_T, VRT, VLT, pick)
     if damped_solver == "auto":
         from ._reduced import check_separation
 
@@ -1118,7 +1139,8 @@ def compute_modes(
         Set False for intermediate meshes with separate convergence checks.
     damped_solver : {"auto", "dense", "sparse", "reduced"}, optional
         Default "auto" screens damped trials by conditioning, modal
-        coupling and spectral separation at each frequency. Failures retry
+        coupling and spectral separation at each frequency. Both reduced
+        paths check selected eigenvalues against the original pencil. Failures retry
         with dense QZ. Elastic calculations remain dense. Inspect solver_used,
         coupling_ratio, roundoff_gap_ratio and reduced_fallback_reason in
         diagnostics. Missing scores mean a check was not reached or its
@@ -1233,14 +1255,14 @@ def compute_modes(
         )
     )
     selections = [None] * len(f)
+    if reference is not None and reference.key != _reference_key(
+        profile, f, mesh, vmin, vmax, requested_vmax=requested_vmax, damping=damping
+    ):
+        raise ValueError(
+            "reference does not match this profile's elastic part, mesh, frequencies or search band"
+        )
     if damped:
         if reference is not None:
-            if reference.key != _reference_key(
-                profile, f, mesh, vmin, vmax, requested_vmax=requested_vmax, damping=damping
-            ):
-                raise ValueError(
-                    "reference does not match this profile's elastic part, mesh, frequencies or search band"
-                )
             sys_e, selections = reference.system, reference.selections
         else:
             sys_e = (
@@ -1350,7 +1372,7 @@ def compute_modes(
             damped_solver=damped_solver,
             continuation_min_step=float(continuation_min_step),
             continuation_max_solves=continuation_max_solves,
-            elastic_reference_used=reference is not None,
+            elastic_reference_used=damped and reference is not None,
             unique_frequency_count=len(first),
             requested_frequency_count=len(f),
         ),
@@ -1441,9 +1463,10 @@ def convergence_check(
         (resolved variant modes without a base partner), ``n_failed``
         (variant failures), and the overall maxima ``max_rel_kr_all`` etc.;
         error entries are NaN at frequencies with nothing to compare;
-      * ``valid``: True only if no run had failed continuations, every
-        resolved base mode was matched and at least one mode was compared.
-        An empty search band gives ``valid`` False with ``reason`` stated.
+      * ``frequency_valid``: each row requires at least one matched mode,
+        no extra or unmatched modes and no failed continuations in any run.
+      * ``valid``: True when every requested frequency meets these matching
+        checks. Inspect the error magnitudes separately for your accuracy target.
     A small eigenpair residual alone does not establish continuum accuracy;
     use this to check that the reported digits are converged for the case
     at hand, with alpha tolerances suited to the application (absolute
@@ -1485,7 +1508,7 @@ def convergence_check(
         "n_pml_plus4": replace(mesh, n_pml=mesh.n_pml + 4),
     }
     kb = base.complex_wavenumber
-    ok_all = bool(base.diagnostics["n_failed"].sum() == 0)
+    frequency_valid = base.diagnostics["n_failed"] == 0
     total_compared = 0
     for name, opt in variants.items():
         if name == "water_elements_x2" and profile.water is None:
@@ -1535,11 +1558,15 @@ def convergence_check(
             "max_rel_alpha_over_k_all": mx(e_im),
             "max_abs_alpha_all": mx(e_abs),
         }
-        ok_all &= bool(n_failed.sum() == 0 and unmatched.sum() == 0)
+        frequency_valid &= (n_failed == 0) & (unmatched == 0) & (extra == 0) & (compared > 0)
         total_compared += int(compared.sum())
-    out["valid"] = bool(ok_all and total_compared > 0)
+    out["frequency_valid"] = frequency_valid
+    out["valid"] = bool(frequency_valid.all())
     if total_compared == 0:
         out["reason"] = "no modes compared (empty search band or every continuation unresolved)"
-    elif not ok_all:
-        out["reason"] = "failed continuations or unmatched base modes; see n_failed and unmatched"
+    elif not out["valid"]:
+        out["reason"] = (
+            "At least one frequency has no comparison, failed continuations or different "
+            "mode sets. Inspect frequency_valid, compared, n_failed, unmatched and extra."
+        )
     return out

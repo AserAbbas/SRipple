@@ -1,6 +1,6 @@
 # Sources and receivers at depth
 
-SRipple 0.6.0 supports point sources and receivers in horizontally layered media. Run the surface example first to confirm installation. In Step 2, edit the two depth settings and rerun the notebook. The program checks for the correct version before solving.
+SRipple supports point sources and receivers in horizontally layered media. Run the surface example first to confirm installation. In Step 2, edit the two depth settings and rerun the notebook. The program checks for the correct version before solving.
 
 ## Elastic waveforms
 
@@ -127,7 +127,7 @@ Here min and max refer to the source and receiver y coordinates. The pressure ke
 
 **From wavenumbers to a trace.** Ordinary damped surface runs use real-axis grids. At depth and in the contour cases described above, SRipple integrates along a smooth contour below the outgoing poles. Beyond 2.4 times the largest nominal bulk wavenumber it either keeps a real, vertically decaying tail or decomposes each Bessel function into two Hankel functions and rotates the two tails in opposite directions. This helps at equal depth where vertical separation gives no decay. The quadrature and contour parameters are implementation choices. It checks spacing and range changes separately. Read `step_change`, `range_change` and `n_k` in the diagnostics. The latter counts evaluated wavenumber nodes, including refinements. Checks estimate numerical convergence, without establishing a universal error bound. A stricter tolerance and a longer record are useful independent checks.
 
-**Background.** [Kennett and Kerry (1979)](https://doi.org/10.1111/j.1365-246X.1979.tb06779.x) treat reflection and transmission above and below a buried source. [Kennett (1980)](https://doi.org/10.1111/j.1365-246X.1980.tb04299.x) describes Fourier–Bessel synthesis of seismograms. [Jiang et al. (2025), Eqs. 5–7](https://doi.org/10.1186/s40623-025-02164-2) describe half-space impedance and an upward recursion. [Dahl, Lecture 28](https://oalib-acoustics.org/website_resources/xxeducation/Dahl_Applied_Acoustics_2022/Lectures%2026-27-28.pdf) discusses the depth-dependent acoustic Green function. See [DLMF 10.4](https://dlmf.nist.gov/10.4) for Bessel and Hankel relations. The two-sided implementation, fluid source normalization, quadrature and tests are specific to this development build.
+**Background.** [Kennett and Kerry (1979)](https://doi.org/10.1111/j.1365-246X.1979.tb06779.x) treat reflection and transmission above and below a buried source. [Kennett (1980)](https://doi.org/10.1111/j.1365-246X.1980.tb04299.x) describes Fourier–Bessel synthesis of seismograms. [Jiang et al. (2025), Eqs. 5–7](https://doi.org/10.1186/s40623-025-02164-2) describe half-space impedance and an upward recursion. [Dahl, Lecture 28](https://oalib-acoustics.org/website_resources/xxeducation/Dahl_Applied_Acoustics_2022/Lectures%2026-27-28.pdf) discusses the depth-dependent acoustic Green function. See [DLMF 10.4](https://dlmf.nist.gov/10.4) for Bessel and Hankel relations. The two-sided implementation, fluid source normalization, quadrature and tests are specific to this release.
 
 ## Scope and checks
 

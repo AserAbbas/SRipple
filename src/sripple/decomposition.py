@@ -16,7 +16,7 @@ from scipy.special import jv, k0, roots_legendre
 
 from .continuum import solve_continuum_modes
 from .control import checkpoint, controlled
-from .exact import _vsqrt, _wave_bases
+from .exact import _layer_coordinates, _round_trip, _vsqrt, _wave_bases
 from .profile import _boolean, _damping_ratio, _real_scalar, complex_speeds
 from .tlm import compute_modes
 
@@ -105,7 +105,9 @@ def _matched_shear_base(profile, w, k, damping, p, vs):
         small = abs(x) < 1.0e-5
         sine = (a - b) / (2 * np.where(small, 1.0, q))
         sine[small] = (
-            layer.thickness * (1 + x[small] ** 2 / 6 + x[small] ** 4 / 120) * np.exp(-scale[small])
+            layer.thickness
+            * (1 + x[small] ** 2 / 6 + x[small] ** 4 / 120)
+            * np.exp(-scale[small])
         )
         phi, derivative = (
             cosine * phi - sine * derivative,
@@ -114,6 +116,42 @@ def _matched_shear_base(profile, w, k, damping, p, vs):
         shift = shift + scale
         count -= 1
     return count, phi, derivative, shift
+
+
+def _condition_base(k, w, vp, vs, mu, p, s, u, stress):
+    """Keep the selected P and SV sheets, even on a reflected contour.
+
+    As in exact._condition_columns, form (S + i sign P) k²/b when
+    p and s approach the same signed k. Opposite sheets already span
+    independent directions. Return the reciprocal determinant multiplier.
+    """
+    a, b = (w / vp) ** 2, (w / vs) ** 2
+    mask = (abs(k) > 16 * max(abs(w / vp), abs(w / vs))) & (abs(p + s) > abs(k))
+    if not mask.any():
+        return 1.0
+    x = k[mask]
+    sign = np.where(abs(p[mask] - x) < abs(p[mask] + x), 1.0, -1.0)
+    pk = x / (x + sign * p[mask])
+    sk = x / (x + sign * s[mask])
+    u[mask, 0, 1] = -sign * x * sk
+    u[mask, 1, 1] = 1j * x * (a / b) * pk
+    stress[mask, 0, 1] = mu * x**2 * (1 - 2 * (a / b) * pk)
+    stress[mask, 1, 1] = 1j * sign * mu * x**2 * (2 * sk - 1)
+    factor = np.ones_like(k, dtype=complex)
+    factor[mask] = b / x**2
+    return factor
+
+
+def _rayleigh_determinant(k, w, vp, vs, p, s):
+    """Evaluate (2k²-b)²-4k²ps without subtracting two large k⁴ terms."""
+    a, b = (w / vp) ** 2, (w / vs) ** 2
+    k2 = k * k
+    denom = k2 + p * s
+    use = (abs(k) > 16 * abs(w / vs)) & (abs(denom) > abs(k2))
+    difference = ((a + b) * k2 - a * b) / np.where(use, denom, 1.0)
+    return np.where(
+        use, b**2 + 4 * k2 * (difference - b), (2 * k2 - b) ** 2 - 4 * k2 * p * s
+    )
 
 
 def _response(profile, w, k, damping, roots=None, *, determinant=False):
@@ -130,7 +168,7 @@ def _response(profile, w, k, damping, roots=None, *, determinant=False):
         # unit normal loading (Haskell 1953, Sec. 2, for the wave basis).
         # The denominator contains the unsquared Rayleigh determinant.
         num = -p * (w / vs) ** 2
-        det = mu * ((t / mu) ** 2 - 4 * k * k * p * s)
+        det = mu * _rayleigh_determinant(k, w, vp, vs, p, s)
         return _loaded_response(profile.water, w, k, num, det, determinant)
 
     # Propagate two independent radiating solutions upward. Reflection
@@ -139,11 +177,19 @@ def _response(profile, w, k, damping, roots=None, *, determinant=False):
         return np.stack((a, b, c, d), axis=-1).reshape(-1, 2, 2)
 
     def right(a, b):
-        return np.linalg.solve(b.transpose(0, 2, 1), a.transpose(0, 2, 1)).transpose(0, 2, 1)
+        return np.linalg.solve(b.transpose(0, 2, 1), a.transpose(0, 2, 1)).transpose(
+            0, 2, 1
+        )
 
+    # Gzz is even in horizontal wavenumber. Choose the common sign for
+    # all layers so rationalized k+p and k+s remain well-conditioned.
+    k = np.where((k.real < 0) | ((k.real == 0) & (k.imag > 0)), -k, k)
+    phase = 1.0
     basal = profile.layers[-1]
     if basal.density == hs.density and complex_speeds(basal, damping)[1] == vs:
-        count, phi, derivative, log_scale = _matched_shear_base(profile, w, k, damping, p, vs)
+        count, phi, derivative, log_scale = _matched_shear_base(
+            profile, w, k, damping, p, vs
+        )
         u = pair(1j * k * phi, s, derivative, 1j * k)
         stress = pair(2j * mu * k * derivative, -t, t * phi, -2j * mu * k * s)
     else:
@@ -152,36 +198,49 @@ def _response(profile, w, k, damping, roots=None, *, determinant=False):
         u = pair(1j * k, s, -p, 1j * k)
         stress = pair(-2j * mu * k * p, -t, t, -2j * mu * k * s)
 
+        phase = _condition_base(k, w, vp, vs, mu, p, s, u, stress)
+
     def det2(a):
         return a[:, 0, 0] * a[:, 1, 1] - a[:, 0, 1] * a[:, 1, 0]
 
-    phase = 1.0
     for layer in reversed(profile.layers[:count]):
         z = right(stress, u)
         vp, vs = complex_speeds(layer, damping)
         down, up, p, s = _wave_bases(k, w, vp, vs, layer.density)
         d = np.exp(-layer.thickness * np.column_stack((p, s)))
+        change = _layer_coordinates(
+            k, w, vp, vs, layer.density, layer.thickness, down, up, p, s, d
+        )
         interface = up[:, 2:] - z @ up[:, :2]
         if determinant:
             # Retain the eliminated interface determinants. A compliance
             # zero can otherwise obscure a neighbouring weak pole.
             phase = phase * det2(u) * det2(interface)
+            if change is not None:
+                # Both the upgoing interface and downgoing top basis
+                # acquire k²/b. Undo both factors in the pole determinant.
+                idx = change[0]
+                phase[idx] *= ((w / vs) / k[idx]) ** 4
             norm = np.maximum(abs(phase), 1e-300)
             if determinant == "scaled":
                 log_scale += np.log(norm)
             phase = phase / norm
         ref = np.linalg.solve(interface, z @ down[:, :2] - down[:, 2:])
-        top = down + up @ (d[:, :, None] * ref * d[:, None, :])
+        top = down + up @ _round_trip(ref, d, change)
         u, stress = top[:, :2], top[:, 2:]
     # Evaluate this quotient directly: the reciprocal Green function goes
     # smoothly to zero at the root in the additional-pole search.
     num = u[:, 1, 0] * stress[:, 0, 1] - u[:, 1, 1] * stress[:, 0, 0]
-    return _loaded_response(profile.water, w, k, num, det2(stress), determinant, phase, log_scale)
+    return _loaded_response(
+        profile.water, w, k, num, det2(stress), determinant, phase, log_scale
+    )
 
 
 def _modes(profile, f, damping):
     # Keep the independent pole search on its established reference path.
-    seeds = compute_modes(profile, [f], damping=damping, amplitudes=False, damped_solver="dense")
+    seeds = compute_modes(
+        profile, [f], damping=damping, amplitudes=False, damped_solver="dense"
+    )
     refined = solve_continuum_modes(
         profile, [f], seeds.complex_wavenumber, damping=damping, strict=False
     )
@@ -200,7 +259,10 @@ def _rayleigh(profile, w, k, r, damping):
         0.25j
         * k
         * step
-        * (_response(profile, w, k + step, damping) - _response(profile, w, k - step, damping))
+        * (
+            _response(profile, w, k + step, damping)
+            - _response(profile, w, k - step, damping)
+        )
     )
     return c[:, None] * hankel1(0, np.outer(k, r))
 
@@ -418,15 +480,23 @@ def _halfspace_poles(profile, w, r, damping, slope):
         p, s = _sheet(z, (kp, ks), slope)
         if abs((2 * z * z - ks * ks) ** 2 - 4 * z * z * p * s) > 1e-8 * abs(ks) ** 4:
             continue
-        derivative = 8 * z * (2 * z * z - ks * ks) - 8 * z * p * s - 4 * z**3 * (s / p + p / s)
+        derivative = (
+            8 * z * (2 * z * z - ks * ks) - 8 * z * p * s - 4 * z**3 * (s / p + p / s)
+        )
         mu = hs.density * (w / ks) ** 2
         c = -0.5j * z * p * ks**2 / (mu * derivative)
         field = c * hankel1(0, z * r)
         (modes if root == primary else extra).append((z, field))
     if len(modes) != 1:
-        raise DecompositionError("Cannot identify the Rayleigh pole on the selected contour.")
+        raise DecompositionError(
+            "Cannot identify the Rayleigh pole on the selected contour."
+        )
     z, field = modes[0]
-    return np.array([z]), field[None, :], sum((x[1] for x in extra), np.zeros_like(r, complex))
+    return (
+        np.array([z]),
+        field[None, :],
+        sum((x[1] for x in extra), np.zeros_like(r, complex)),
+    )
 
 
 def _direct(profile, w, r, damping, order):
@@ -525,11 +595,19 @@ def _elastic_poles(profile, w, r, k, total, base, rtol):
                 roots.extend(z[ok])
                 z = (z - dz / np.maximum(1, abs(dz) / (3 * step)))[~ok]
                 z = z[
-                    (z.imag > 0) & (z.real > 0) & (z.imag < top) & (z.real < xmax) & np.isfinite(z)
+                    (z.imag > 0)
+                    & (z.real > 0)
+                    & (z.imag < top)
+                    & (z.real < xmax)
+                    & np.isfinite(z)
                 ]
         unique = []
         for z in roots:
-            if z.imag < 1e-11 * scale or z.real < 1e-11 * scale or np.min(abs(z - k)) < 4 * delta:
+            if (
+                z.imag < 1e-11 * scale
+                or z.real < 1e-11 * scale
+                or np.min(abs(z - k)) < 4 * delta
+            ):
                 continue
             if any(abs(z - y) < 4 * delta for y in found + unique):
                 continue
@@ -639,6 +717,53 @@ def _interior_seeds(scale, height, right, upper, nearest):
     return (x[None, :] + 1j * y[:, None]).ravel()
 
 
+def _thin_stack_seeds(green, branch, slope, right, upper):
+    """Search both solid-wavelength and finite-layer scales in a thin stack.
+
+    A grid spanning 1/thickness may entirely miss a pole near a solid
+    branch point. Probe logarithmic heights along the cuts. The Newton
+    step scales with each candidate, not with the width of the search.
+    A start is never evidence of a pole. The response ratio and the
+    two independent residue estimates below must still pass.
+    """
+    scale = abs(branch[1])
+    y = np.geomspace(min(1e-3 * scale, upper / 100), upper, 96)
+    x = np.linspace(-2 * scale, 2 * scale, 21)
+    z = (x[None, :] + (slope + 1j) * y[:, None]).ravel()
+    with np.errstate(all="ignore"):
+        for _ in range(32):
+            checkpoint()
+            step = abs(z) * 1e-6
+            correction = (
+                2 * step / green(z) / (1 / green(z + step) - 1 / green(z - step))
+            )
+            z -= correction
+            valid = (
+                np.isfinite(z) & (z.imag > 0) & (z.imag < upper) & (abs(z.real) < right)
+            )
+            z = z[valid]
+            if not z.size or np.all(abs(correction[valid]) <= 1e-12 * abs(z)):
+                break
+        if not z.size:
+            return z
+        return z[abs(green(z + abs(z) * 1e-6) / green(z)) < 0.01]
+
+
+def _residues(green, candidates, k, found, r, branch, slope, step=None):
+    extra = np.zeros_like(r, complex)
+    for root in candidates:
+        delta = abs(root) * 1e-6 if step is None else step
+        if (
+            k.size and min(np.min(abs(root - k)), np.min(abs(root + k))) < 4 * delta
+        ) or any(abs(root - y) < 4 * delta for y in found):
+            continue
+        c = _checked_residue(green, root, delta, branch, slope)
+        if c is not None:
+            found.append(root)
+            extra += c[1] * hankel1(0, root * r)
+    return extra
+
+
 def _other_poles(profile, w, r, damping, k, slope, total, base, rtol):
     """Locate additional simple poles on the deformed sheet of a stack.
 
@@ -652,12 +777,22 @@ def _other_poles(profile, w, r, damping, k, slope, total, base, rtol):
             return _response(profile, w, z, damping, determinant=determinant)
         try:
             return _response(
-                profile, w, z, damping, _sheet(z, branch, slope), determinant=determinant
+                profile,
+                w,
+                z,
+                damping,
+                _sheet(z, branch, slope),
+                determinant=determinant,
             )
         except np.linalg.LinAlgError:
             z = z + 1e-12 * scale * (1 + 1j)
             return _response(
-                profile, w, z, damping, _sheet(z, branch, slope), determinant=determinant
+                profile,
+                w,
+                z,
+                damping,
+                _sheet(z, branch, slope),
+                determinant=determinant,
             )
 
     scale = w / profile.vs_min
@@ -668,6 +803,11 @@ def _other_poles(profile, w, r, damping, k, slope, total, base, rtol):
     extra = np.zeros_like(r, complex)
     # Recheck the near-axis strip at finer spacing. A weak pole can
     # share a coarse cell with a zero and then have no net winding.
+    if slope is not None and abs(branch[1]) * h < 0.1:
+        z = _thin_stack_seeds(green, branch, slope, right, upper)
+        extra += _residues(green, z, k, found, r, branch, slope)
+        if _relative(total - base - extra, total) < rtol / 10:
+            return extra
     for grid, (desired, top, width) in enumerate(
         (
             (min(0.04 * scale, 0.17 / h), upper, right),
@@ -691,7 +831,11 @@ def _other_poles(profile, w, r, damping, k, slope, total, base, rtol):
             z = _interior_seeds(scale, h, right, upper, min(r))
             step = max(0.72 / h, right / 600, upper / 480)
         else:
-            step = max(desired, width / 600, top / 480) * {1: 0.73, 4: 0.55, 5: 0.46}.get(grid, 1.0)
+            step = max(desired, width / 600, top / 480) * {
+                1: 0.73,
+                4: 0.55,
+                5: 0.46,
+            }.get(grid, 1.0)
             xs = np.arange(-width + 0.37 * step, width, step)
             ys = np.arange(0.00001 * step, top + step, step)
             z = xs[None, :] + 1j * ys[:, None]
@@ -720,7 +864,9 @@ def _other_poles(profile, w, r, damping, k, slope, total, base, rtol):
             for _ in range(20):
                 if grid in (0, 3, 4, 5, 6):
                     inv = green(z, True)
-                    deriv = (green(z + delta, True) - green(z - delta, True)) / (2 * delta)
+                    deriv = (green(z + delta, True) - green(z - delta, True)) / (
+                        2 * delta
+                    )
                 else:
                     inv = 1 / green(z)
                     deriv = (1 / green(z + delta) - 1 / green(z - delta)) / (2 * delta)
@@ -740,16 +886,7 @@ def _other_poles(profile, w, r, damping, k, slope, total, base, rtol):
             if not z.size:
                 continue
             z = z[abs(green(z + delta) / green(z)) < 0.02]
-        for root in z:
-            if (k.size and min(np.min(abs(root - k)), np.min(abs(root + k))) < 4 * delta) or any(
-                abs(root - y) < 4 * delta for y in found
-            ):
-                continue
-            c = _checked_residue(green, root, delta, branch, slope)
-            if c is None:
-                continue
-            found.append(root)
-            extra += c[1] * hankel1(0, root * r)
+        extra += _residues(green, z, k, found, r, branch, slope, delta)
         if _relative(total - base - extra, total) < rtol / 10:
             break
     return extra
@@ -774,7 +911,11 @@ class WavefieldComparison:
 
     @property
     def guided_plus_branches(self):
-        return self.rayleigh_plus_branches if self.scholte is None else self.scholte_plus_branches
+        return (
+            self.rayleigh_plus_branches
+            if self.scholte is None
+            else self.scholte_plus_branches
+        )
 
 
 @dataclass
@@ -852,7 +993,11 @@ class WavefieldDecomposition:
                 selected + self.branch_sum,
             )
         return WavefieldComparison(
-            counts, selected, selected + self.branch_sum, self.total, self.rayleigh - selected
+            counts,
+            selected,
+            selected + self.branch_sum,
+            self.total,
+            self.rayleigh - selected,
         )
 
     @property
@@ -880,7 +1025,8 @@ def _vector(values, name):
     if raw.ndim != 1 or not raw.size:
         raise ValueError(f"{name} must contain positive finite values in one dimension")
     if any(
-        isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating))
+        isinstance(v, (bool, np.bool_))
+        or not isinstance(v, (int, float, np.integer, np.floating))
         for v in raw
     ):
         raise ValueError(f"{name} must be real numbers without booleans")
@@ -956,16 +1102,22 @@ def _one(profile, f, r, damping, contour, rtol):
     crossed = _crossed_modes(profile, w, k, damping, contour)
     transfer = -modes[crossed].sum(axis=0)
     base = modes.sum(0) + sum(parts) + transfer
-    if (profile.layers or profile.water is not None) and _relative(total - base, total) > rtol / 5:
+    if (profile.layers or profile.water is not None) and _relative(
+        total - base, total
+    ) > rtol / 5:
         if contour == "elastic":
             extra, poles = _elastic_poles(profile, w, r, k, total, base, rtol)
             if max(change.max(), _relative(total - base - extra, total)) > rtol / 5:
-                imag, imag_error = _adaptive_imaginary(profile, w, r, total, rtol, poles)
+                imag, imag_error = _adaptive_imaginary(
+                    profile, w, r, total, rtol, poles
+                )
                 parts = (parts[0], imag)
                 change = np.maximum(part_errors[0], imag_error)
                 base = modes.sum(0) + sum(parts)
         else:
-            extra = _other_poles(profile, w, r, damping, k[~crossed], slope, total, base, rtol)
+            extra = _other_poles(
+                profile, w, r, damping, k[~crossed], slope, total, base, rtol
+            )
     if not all(np.isfinite(a).all() for a in [*parts, modes, total, extra]):
         raise DecompositionError(f"Nonfinite response at {f:g} Hz")
     extra = extra + transfer
@@ -1084,7 +1236,9 @@ def decompose_wavefield(
         try:
             cache[hz] = _checked_row(profile, hz, r, damping, contour, rtol, retry)
         except np.linalg.LinAlgError as exc:
-            raise DecompositionError(f"Singular integration point at {hz:g} Hz") from exc
+            raise DecompositionError(
+                f"Singular integration point at {hz:g} Hz"
+            ) from exc
     k, modes, a, b, extra, total, err, delta, retried = zip(*(cache[x] for x in f))
     a, b = np.stack(a), np.stack(b)
     err, delta = np.stack(err), np.stack(delta)

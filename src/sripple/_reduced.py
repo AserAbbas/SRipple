@@ -54,6 +54,29 @@ def reduced_eig(A, B):
     return lam, right, left
 
 
+def check_projection(A, B, values, right, left, pick):
+    """Verify selected reduced eigenvalues against the original pencil.
+
+    For a simple eigenpair l^H A r = lambda l^H B r. A tiny global
+    backward error can hide a large error in a long-wavelength eigenvalue
+    when thin elements introduce much larger scales. Require agreement
+    within sqrt(machine epsilon) relative to each projected mode. This
+    numerical guard only chooses when to repeat the full QZ calculation.
+    """
+    r = right[:, pick]
+    lh = left[:, pick].conj()
+    lhs = np.sum(lh * (A @ r), axis=0)
+    rhs = values[pick] * np.sum(lh * (B @ r), axis=0)
+    scale = np.maximum(abs(lhs), abs(rhs))
+    tolerance = np.sqrt(np.finfo(values.real.dtype).eps)
+    if (
+        np.any(~np.isfinite(scale))
+        or np.any(scale == 0)
+        or np.any(abs(lhs - rhs) > tolerance * scale)
+    ):
+        raise ReductionRejected("projected_eigenvalue")
+
+
 def check_coupling(values, projection, normalization, diagnostics):
     """Screen the off-diagonal terms of the first-order modal perturbation.
 

@@ -21,7 +21,7 @@ from scipy.special import j0, j1, k0, k1, struve, y0
 from . import _waveform_checks as checks_wave
 from . import exact as ex
 from .control import _solve_frequency, checkpoint, controlled
-from .profile import complex_speeds
+from .profile import _boolean, complex_speeds
 
 
 class SyntheticConvergenceError(RuntimeError):
@@ -55,12 +55,13 @@ def _halfspace_impedance(material, k, w, damping):
 
 def _impedance(profile, k, w, damping):
     k = np.atleast_1d(np.asarray(k, float)).copy()
-    for layer in profile.layers:
-        for v in complex_speeds(layer, damping):
-            if np.imag(v) == 0:
-                critical = w / np.real(v)
-                near = abs(k - critical) <= 1e-10 * critical
-                k[near] = critical * (1 + 1e-9)
+    critical = ex._critical_mask(profile.layers, k, w, damping)
+    if critical.any():
+        result = np.empty((len(k), 2, 2), complex)
+        result[critical] = ex._critical_impedance(profile, k[critical], w, damping)
+        if not critical.all():
+            result[~critical] = _impedance(profile, k[~critical], w, damping)
+        return result
     if profile.layers:
         # The round-trip reflection beyond 60 decay lengths is negligible.
         top = profile.layers[0]
@@ -788,6 +789,8 @@ def synthetic_sensor_records(
     with any zero ratio all settings use an adaptive outgoing contour.
     No numerical material loss is added.
     """
+    strict = _boolean(strict, "strict")
+    return_info = _boolean(return_info, "return_info")
     f, r = _sensor_coordinates(frequencies, offsets, source_direction)
     from . import depth
 
@@ -906,7 +909,8 @@ def synthetic_sensor_records(
             extra = region.growth(operation) if hasattr(region, "growth") else region.n
             if A.n + B.n + extra > max_samples:
                 raise SyntheticConvergenceError(
-                    f"Wavenumber sample limit reached at {frequency:g} Hz"
+                    f"Wavenumber sample limit reached at {frequency:g} Hz. "
+                    "Try integration='contour' or increase max_samples."
                 )
             getattr(region, operation)()
 
@@ -974,7 +978,9 @@ def synthetic_sensor_records(
         if not record["range_converged"] or not record["step_converged"]:
             if strict:
                 raise SyntheticConvergenceError(
-                    f"Sensor integration did not converge at {frequency:g} Hz", record
+                    f"Sensor integration did not converge at {frequency:g} Hz. "
+                    "Try integration='contour' or increase max_refine.",
+                    record,
                 )
             warnings.warn(
                 f"Sensor integration did not converge at {frequency:g} Hz",
