@@ -50,6 +50,8 @@ Theoretical P–SV modes use automatic solver selection based on matrix conditio
 
 ## Methods and examples
 
+[Compare SRipple with EDT and SPECFEM2D](https://github.com/AserAbbas/SRipple/blob/main/verification/WAVEFORMS.md). The 0.6.0 benchmarks use matching damping ratios on land and zero material damping at the seabed. The comparison includes five figures and the results for all 114 traces.
+
 The source folder includes `DEPTH.md`, `docs/DECOMPOSITION.md` and `METHODS.md` for the depth calculations, decomposition and scientific references. Report the software version with your results.
 
 

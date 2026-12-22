@@ -4,7 +4,9 @@
 
 Depth $z$ increases downward from the ground surface or seabed. With the time factor $e^{-i\omega t}$ and the spatial factor $e^{ikx}$, a wave travelling in the positive $x$ direction decays when $\mathrm{Im}(k)>0$. The attenuation coefficient is $\mathrm{Im}(k)$ in Np/m.
 
-The horizontal point force acts in the $+y$ direction at $(x_s,0,0)$, where $x_s$ is the source position. Receivers lie along the $x$ axis. They measure displacement, velocity or acceleration along $+y$ on both sides of the source. Radial receivers instead point away from the source. Version 0.6.0 supports surface sources and receivers with the array orientations described here.
+The transverse point force acts along $+y$, perpendicular to the vertical plane through the receiver line. Transverse receivers measure displacement, velocity or acceleration along $+y$ on both sides of the source. Radial receivers point away from the source.
+
+For transverse waveforms, place the force and receivers at the ground surface, at the seabed or within the solid. In **Synthetic Simulation**, set `SOURCE_DIRECTION = "transverse"` and use transverse sensors. Set `SOURCE_DEPTH_M` and each group’s `depth_m` to zero at the interface or to positive depths in metres. A source and receiver can share a horizontal position if their depths differ. A transverse force in water is unsupported. See [sources and receivers at depth](../DEPTH.md).
 
 A vertical force produces zero transverse motion along this line. For a transverse force, radial motion, vertical motion and pressure vanish on the line by symmetry. The notebook offers the sensor groups that can record a response.
 
@@ -81,7 +83,7 @@ The labels $L_0,L_1,\ldots$ give the elastic rank at each frequency. A rank can 
 
 Depth shapes show transverse displacement normalized by its maximum magnitude over the selected depth grid. They preserve continuity of displacement and traction across interfaces and include the decaying half-space tail. Recovering absolute displacement also requires the source and propagation response.
 
-## Complete transverse point-force response
+## Transverse point-force response at the surface
 
 A horizontal point force excites both the SH and the coupled P–SV systems. Let $r$ be the receiver offset, $G_L(k)$ the longitudinal surface compliance including any water loading, and $G_{\mathrm{SH}}(k)$ the SH compliance. At a fixed frequency, the angular weights for the transverse component are
 
@@ -112,7 +114,7 @@ $$
 \frac{1}{2\pi\mu r}\left(e^\xi-\frac{e^\xi-1}{\xi}\right)
 $$
 
-A series avoids cancellation for small $\lvert \xi\rvert$. The remaining SH contrast decays exponentially at large $k$. SRipple checks pole spacing, tail spacing and tail range separately and respects the sample and time limits. It computes only the requested components and excited frequencies.
+A series avoids cancellation for small $\lvert \xi\rvert$. The remaining SH contrast decays exponentially at large $k$. For the split real-axis calculation, SRipple checks pole spacing, tail spacing and tail range separately. Nonzero source or receiver depth, or any zero P- or S-wave damping ratio, selects the adaptive contour. It computes only the requested components and excited frequencies.
 
 Water can change $G_L$ even though it leaves the Love roots unchanged. A finite-offset record also includes body waves, near-field terms, interference and geometric spreading. A model with no trapped Love modes can therefore produce a transverse record. The [source and time-record checks](SIMULATION_NOTES.md) apply here as well.
 

@@ -776,7 +776,8 @@ def synthetic_sensor_records(
 
     Returns {component: array(n_frequency,n_offset)}. uz/ux are vertical and
     outward-radial displacement (m/N), exx is radial inline strain (1/N), and
-    p is seabed pressure (Pa/N; water required). Frequency derivatives are
+    p is acoustic pressure at the seabed or in the water (Pa/N for a point
+    force). Suspended receivers measure only p. Frequency derivatives are
     inexpensive postprocessing, not new integrations. No source is applied.
 
     By default, refinements check each component independently. An

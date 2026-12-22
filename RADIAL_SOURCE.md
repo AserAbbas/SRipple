@@ -22,7 +22,7 @@ records = sr.synthetic_sensor_records(
 np.testing.assert_allclose(records["ux"][:, 0], -records["ux"][:, 1])
 ~~~
 
-Remove `water_depth` and omit pressure for a dry surface. The signed offset is $\Delta x=x-x_s$ in metres, where $x$ and $x_s$ are the receiver and source coordinates. Zero offset is singular. The outward radial component `ux` is $u_r$. To express it along a fixed $+x$ instrument axis, use $u_x=\mathrm{sgn}(\Delta x) u_r$. A finite strain gauge must stay entirely on one side of the source. Its [average strain](docs/SIMULATION_NOTES.md#convergence-and-finite-gauges) is the displacement difference across the gauge divided by its length.
+Remove `water_depth` and omit pressure for a dry surface. The signed offset is $\Delta x=x-x_s$ in metres, where $x$ and $x_s$ are the receiver and source coordinates. Zero horizontal offset is singular when the source and receiver coincide. At different depths, SRipple permits zero horizontal offset and uses the positive $x$ limit for radial motion. The outward radial component `ux` is $u_r$. To express it along a fixed $+x$ instrument axis, use $u_x=\mathrm{sgn}(\Delta x) u_r$. A finite strain gauge must stay entirely on one side of the source. Its [average strain](docs/SIMULATION_NOTES.md#convergence-and-finite-gauges) is the displacement difference across the gauge divided by its length.
 
 ## Modal calculation
 

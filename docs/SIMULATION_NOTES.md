@@ -93,7 +93,9 @@ print(checks[0]["checked_observables"])  # ['ux', 'gauge']
 
 The response still contains displacement. Calculate strain from `np.diff(response["ux"], axis=1) / 2.0`. If the callback returns only `gauge`, the convergence flags apply only to that strain. They give no assurance for an individual displacement. The tolerance measures change under refinement. Repeat with a tighter tolerance to check sensitivity.
 
-For a vertical response with `synthetic_vertical_records`, leave `v_floor` and `n_k` unset for automatic checks. Setting a positive `v_floor` fixes the upper wavenumber and disables range checks. An integer `n_k` of at least 16 sets the initial grid and disables spacing checks. A disabled check has a flag of `None`.
+For `synthetic_vertical_records`, leave `v_floor` and `n_k` unset for automatic convergence checks. **If any P- or S-wave damping ratio is zero**, SRipple uses an adaptive contour and rejects both fixed-grid options. This includes fully elastic and partly damped profiles. The contour avoids poles without adding material damping. See [elastic waveforms](../DEPTH.md#elastic-waveforms).
+
+When all P- and S-wave damping ratios are positive, `v_floor` fixes the upper wavenumber and disables range checks. An integer `n_k` of at least 16 sets the initial grid and disables spacing checks. A disabled check has a flag of `None`.
 
 ## Source spectrum and time records
 

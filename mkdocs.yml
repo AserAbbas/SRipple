@@ -41,7 +41,9 @@ nav:
       - Notebook controls: docs/NOTEBOOK_FUNCTIONS.md
       - Export waveforms: WAVEFORM_EXPORT.md
   - Source and receiver depths: DEPTH.md
-  - Depth verification: verification/DEPTH_CHECKS.md
+  - Verification:
+      - EDT and SPECFEM2D: verification/WAVEFORMS.md
+      - Buried waveforms: verification/DEPTH_CHECKS.md
   - Wavefield Decomposition: docs/DECOMPOSITION.md
   - Development history: CHANGELOG.md
   - Wave propagation:

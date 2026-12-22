@@ -17,6 +17,9 @@ def stage(source):
         "CHANGELOG.md", "DEPTH.md", "docs/DECOMPOSITION.md", "verification/DEPTH_CHECKS.md",
         "examples/wavefield_decomposition.ipynb", "DAMPING_MODELS.md", "RADIAL_SOURCE.md", "METHODS.md", "WAVEFORM_EXPORT.md",
         "LICENSE.txt", "CITATION.cff", "CITATION.bib", "examples/synthetic_simulation.ipynb",
+        "verification/WAVEFORMS.md", "verification/SRipple-waveforms.pdf",
+        "verification/waveform-differences.csv", "verification/land-nd.png", "verification/land-id.png",
+        "verification/seabed-soft.png", "verification/seabed-stiff.png", "verification/seabed-id.png",
         "verification/compare_material_laws.py", "verification/damping_models.csv",
         "verification/damping_models.png", "docs/Preview.html", "docs/Decomposition-preview.html", "docs/LOVE_AND_TRANSVERSE.md",
         "docs/NOTEBOOK_FUNCTIONS.md", "docs/SIMULATION_NOTES.md",
@@ -37,6 +40,10 @@ def stage(source):
     intro = intro.replace("`DEPTH.md`", "[DEPTH.md](DEPTH.md)").replace(
         "`docs/DECOMPOSITION.md`", "[decomposition guide](docs/DECOMPOSITION.md)"
     ).replace("`METHODS.md`", "[METHODS.md](METHODS.md)")
+    intro = intro.replace(
+        "https://github.com/AserAbbas/SRipple/blob/main/verification/WAVEFORMS.md",
+        "verification/WAVEFORMS.md",
+    )
     intro += "\n\n[Simulation notebook](examples/synthetic_simulation.ipynb) · [Decomposition notebook](examples/wavefield_decomposition.ipynb)\n"
     (source / "index.md").write_text(intro, encoding="utf-8")
 

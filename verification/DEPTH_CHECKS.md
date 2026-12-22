@@ -32,8 +32,8 @@ From the extracted source, with SRipple installed, install NumPy, Numba and Matp
 
 The finite-difference calculation uses a staggered cylindrical grid and a vertical load over the central disk of radius half a cell. Normal motion is shared at the water–solid interface, with zero shear traction and a zero-traction top boundary. The radial extent is 75 m on land and 150 m with water. The bottom is 75 m below ground. The earliest side and bottom returns estimated from the fastest wave speeds lie beyond the comparison window. Internal substeps divide each sample interval so that Vp(max) times the time step divided by spacing is at most 0.35. The implementation in this folder is a limited test problem, with fixed geometry and mesh choices.
 
-## Compatibility and historical checks
+## Regression checks
 
 Run `python -m pytest tests/test_depth.py` with the test extras installed. The same-depth regression compares a line of receivers at 1, 5, 30 and 80 m offset against four separate calculations. The integration tests exercise both signs of the imaginary argument. The scaling follows SciPy's definitions of [hankel1e](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.hankel1e.html) and [hankel2e](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.hankel2e.html).
 
-The archived 0.4.13 verification folder includes REVIEW_0410.md, REVIEW_049.md, DECOMPOSITION_CHECKS.md, PYTHON_COMPATIBILITY.md, verify_release.py and the Tokimatsu comparisons. The [changelog](../CHANGELOG.md) identifies the archive. Current surface references are in python_reference beside this file.
+The [notebook checks](https://github.com/AserAbbas/SRipple/blob/main/verification/check_notebooks.py) compare both installed examples with the [reference arrays](https://github.com/AserAbbas/SRipple/tree/main/verification/python_reference). For independent surface and seabed comparisons, see [EDT and SPECFEM2D](WAVEFORMS.md).

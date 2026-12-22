@@ -61,10 +61,9 @@ The profile preview shows damping as a percentage. Depth $z=0$ is the seabed or 
 
 ## Sensors and geometry
 
-For P–SV motion, `uz` gives vertical displacement, `ux` radial displacement, `p` seabed pressure and `exx` inline strain. Pressure requires water. Along a fixed horizontal axis, point strain is $\varepsilon_{xx}=\partial u_x/\partial x$. For Love waves, `ut` gives transverse displacement.
+For P–SV motion, `uz` gives vertical displacement, `ux` radial displacement, `p` acoustic pressure and `exx` inline strain. With water present, a pressure receiver can sit at the seabed (`depth_m = 0`) or in the water (`-WATER_DEPTH_M < depth_m < 0`). Suspended receivers measure pressure only. Along a fixed horizontal axis, point strain is $\varepsilon_{xx}=\partial u_x/\partial x$. For Love waves, `ut` gives transverse displacement.
 
-Simulation groups contain `label`, `type`, `x_m` and optional `gauge_length_m`.
-Add dictionaries for more groups/types.
+Each receiver group requires `type` and `x_m`. Use `label` to name the group. Set `depth_m` to one depth for the group or one value per position. Use `gauge_length_m` only for strain and strain rate.
 
 | Simulation types | Physical unit |
 |---|---|

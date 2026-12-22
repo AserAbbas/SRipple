@@ -15,7 +15,7 @@
 [![Codacy code quality](https://app.codacy.com/project/badge/Grade/d22f445cd6d4461d8562774ef2eb9957?branch=main)](https://app.codacy.com/gh/AserAbbas/SRipple/dashboard)
 [![Codecov](https://codecov.io/gh/AserAbbas/SRipple/branch/main/graph/badge.svg)](https://app.codecov.io/gh/AserAbbas/SRipple)
 
-**SRipple 0.6.1** · [User guide](https://www.aserabbas.com/software/sripple/) · [Buried waveform checks](verification/DEPTH_CHECKS.md) · [Methods and references](METHODS.md)
+**SRipple 0.6.1** · [User guide](https://www.aserabbas.com/software/sripple/) · [EDT and SPECFEM2D](verification/WAVEFORMS.md) · [Buried waveform checks](verification/DEPTH_CHECKS.md) · [Methods and references](METHODS.md)
 
 SRipple simulates seismic waveforms on land and offshore. Two interactive notebooks let you model what a sensor records and explore which waves contribute to the motion.
 
@@ -86,7 +86,7 @@ Use `damped_solver="dense"` for reference calculations. Explicit `"reduced"` and
 
 For the 0.6.0 benchmarks, see the [buried vertical-force comparison](verification/DEPTH_CHECKS.md) and the [thin-layer benchmark](verification/thin_layer_reference.py). The buried comparison checks vertical displacement with Kelvin–Voigt damping on land and under water.
 
-[Compare SRipple 0.6.0 with EDT and SPECFEM2D](https://www.aserabbas.com/software/sripple/verification/WAVEFORMS.html). The five examples use matching material damping on land and zero material damping at the seabed.
+[Compare SRipple 0.6.0 with EDT and SPECFEM2D](verification/WAVEFORMS.md). The five examples use matching material damping on land and zero material damping at the seabed.
 
 ## Help opening a notebook
 

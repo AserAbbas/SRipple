@@ -50,13 +50,15 @@ def receiver_groups(
         optional lossless water. Solid depth z is positive downward from the
         seabed/free surface.
     groups : sequence of dict
-        Required fields: label, type, x_m. Types: vertical_displacement,
+        Required fields: type, x_m. The label defaults to the sensor type.
+        Types: vertical_displacement,
         radial_displacement (m); vertical_velocity, radial_velocity (m/s);
         vertical_acceleration, radial_acceleration (m/s^2); inline_strain
         (dimensionless), strain_rate (1/s); pressure (Pa);
         transverse_displacement (m), transverse_velocity (m/s),
         transverse_acceleration (m/s^2). Transverse force accepts transverse
-        sensors only; vertical force accepts the others. Pressure needs water.
+        sensors only. Vertical and radial forces accept the other sensors.
+        Pressure receivers must be at the seabed or in the water.
         Optional gauge_length_m=L>0 applies to strain/rate only:
         [ux(r+L/2)-ux(r-L/2)]/L; None is point strain. Positions x_m are signed
         absolute coordinates, not offsets.

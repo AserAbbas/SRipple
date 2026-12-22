@@ -4,6 +4,9 @@ include DEPTH.md CHANGELOG.md verification/DEPTH_CHECKS.md verification/compare_
 include docs/*.md docs/Preview.html docs/Decomposition-preview.html
 include docs/brand/*.svg docs/brand/*.png
 include verification/damping_models.png verification/damping_models.csv verification/compare_material_laws.py verification/check_notebooks.py verification/python_reference/synthetic_simulation.npz
+include verification/WAVEFORMS.md verification/SRipple-waveforms.pdf verification/waveform-differences.csv
+include verification/land-nd.png verification/land-id.png
+include verification/seabed-soft.png verification/seabed-stiff.png verification/seabed-id.png
 recursive-include verification/waveform_examples *
 recursive-include tests *.py
 global-exclude __pycache__ *.py[cod]

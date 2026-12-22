@@ -51,7 +51,25 @@ where = ["src"]
 "share/sripple/docs" = ["docs/*.md", "docs/Preview.html", "docs/Decomposition-preview.html"]
 "share/sripple/verification/waveform_examples" = ["verification/waveform_examples/*"]
 "share/sripple/tests" = ["tests/_state_space_reference.py"]
-"share/sripple/verification" = ["verification/thin_layer_reference.py", "verification/compare_depth_fd.py", "verification/marine_validate.py", "verification/publication_checks.py", "verification/DEPTH_CHECKS.md", "verification/compare_material_laws.py", "verification/damping_models.png", "verification/damping_models.csv", "verification/check_notebooks.py"]
+"share/sripple/verification" = [
+    "verification/thin_layer_reference.py",
+    "verification/compare_depth_fd.py",
+    "verification/marine_validate.py",
+    "verification/publication_checks.py",
+    "verification/DEPTH_CHECKS.md",
+    "verification/compare_material_laws.py",
+    "verification/damping_models.png",
+    "verification/damping_models.csv",
+    "verification/check_notebooks.py",
+    "verification/SRipple-waveforms.pdf",
+    "verification/WAVEFORMS.md",
+    "verification/land-id.png",
+    "verification/land-nd.png",
+    "verification/seabed-id.png",
+    "verification/seabed-soft.png",
+    "verification/seabed-stiff.png",
+    "verification/waveform-differences.csv",
+]
 "share/sripple/verification/python_reference" = ["verification/python_reference/*.npz"]
 
 [tool.pytest.ini_options]
