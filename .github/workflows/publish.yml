@@ -112,3 +112,49 @@ jobs:
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
 
+  github-release:
+    needs: publish
+    if: needs.publish.result == 'success' && github.repository == 'AserAbbas/SRipple' && github.ref_type == 'tag' && inputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish release notes for the tag uploaded to PyPI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          test "$(gh api "$repo/commits/$GITHUB_REF" --jq .sha)" = "$GITHUB_SHA"
+
+          # Keep any existing release and its hand-edited notes intact.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url; then
+            exit 0
+          fi
+
+          gh api "$repo/contents/CHANGELOG.md?ref=$GITHUB_SHA" \
+            -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/changelog.md"
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v heading="## $version" '
+            { sub(/\r$/, "") }
+            /^## / { if (found) exit; found = ($0 == heading); next }
+            found { print }
+          ' "$RUNNER_TEMP/changelog.md" > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "See the full changelog for SRipple $version." > "$notes"
+          fi
+          cat >> "$notes" <<EOF
+
+          ## Install
+
+          \`\`\`sh
+          python -m pip install --upgrade sripple==$version
+          \`\`\`
+
+          [User guide](https://www.aserabbas.com/software/sripple/) · [Full changelog]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$tag/CHANGELOG.md) · [PyPI](https://pypi.org/project/sripple/$version/) · [Citation]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$tag/CITATION.cff)
+          EOF
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "SRipple $version" --notes-file "$notes"
