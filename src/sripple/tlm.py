@@ -60,6 +60,7 @@ import warnings
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from functools import lru_cache
+from math import ulp
 from typing import Iterable, Optional
 
 import numpy as np
@@ -255,14 +256,20 @@ def _element_sizes(
         while z < h:
             if len(sizes) % 64 == 0:
                 checkpoint()
-            e = min(s, cap, h - z)
-            if h - z - e < 0.3 * min(s, cap):  # avoid a sliver at the boundary
-                e = h - z
+            remaining = h - z
+            e = min(s, cap, remaining)
+            if remaining - e < 0.3 * min(s, cap):  # avoid a sliver at the boundary
+                e = remaining
             if e <= 0 or z + e <= z:
                 raise ValueError("Element size cannot be represented at this model scale")
+            # A one-ulp tail within a segment would amplify roundoff through
+            # 1/J in assembly. A whole thin layer starts at z = 0 and is valid.
+            if z > 0 and remaining <= ulp(h):
+                raise ValueError(f"Roundoff-sized mesh remainder in segment {i} ({remaining:g} m)")
             sizes.append(e)
             seg.append(i)
-            z += e
+            # z + (h - z) can round below h even when the segment is complete.
+            z = h if e == remaining else z + e
             s *= growth
             if opts.max_dof is not None and len(sizes) * opts.order > opts.max_dof:
                 raise MeshLimitError(f"Mesh needs more than {opts.max_dof} unknowns")

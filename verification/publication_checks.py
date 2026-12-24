@@ -1,4 +1,4 @@
-"""Run against an installed SRipple 0.6.1. No files from the prior analysis required."""
+"""Run against an installed SRipple 0.6.2. No files from the prior analysis required."""
 import csv
 
 import numpy as np
@@ -8,7 +8,7 @@ from scipy.optimize import brentq
 import sripple as sr
 from sripple.decomposition import _modes
 
-assert sr.__version__=='0.6.1'
+assert sr.__version__=='0.6.2'
 
 def speeds(a,f):
     # The same guided mode calculation as decompose_wavefield, without receiver integration.

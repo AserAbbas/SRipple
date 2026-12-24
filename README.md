@@ -15,7 +15,7 @@
 [![Codacy code quality](https://app.codacy.com/project/badge/Grade/d22f445cd6d4461d8562774ef2eb9957?branch=main)](https://app.codacy.com/gh/AserAbbas/SRipple/dashboard)
 [![Codecov](https://codecov.io/gh/AserAbbas/SRipple/branch/main/graph/badge.svg)](https://app.codecov.io/gh/AserAbbas/SRipple)
 
-**SRipple 0.6.1** · [User guide](https://www.aserabbas.com/software/sripple/) · [EDT and SPECFEM2D](verification/WAVEFORMS.md) · [Buried waveform checks](verification/DEPTH_CHECKS.md) · [Methods and references](METHODS.md)
+**SRipple 0.6.2** · [User guide](https://www.aserabbas.com/software/sripple/) · [EDT and SPECFEM2D](verification/WAVEFORMS.md) · [Buried waveform checks](verification/DEPTH_CHECKS.md) · [Methods and references](METHODS.md)
 
 SRipple simulates seismic waveforms on land and offshore. Two interactive notebooks let you model what a sensor records and explore which waves contribute to the motion.
 
@@ -94,7 +94,7 @@ For the 0.6.0 benchmarks, see the [buried vertical-force comparison](verificatio
 - **JupyterLab shows a file list**. Open the notebook named in the terminal.
 - **Notebook cannot import SRipple**. Select the Python environment where you installed SRipple under **Kernel → Change Kernel**, then run all cells again.
 
-To check your installation, run `python -m sripple --version`. For this release it prints **SRipple 0.6.1**.
+To check your installation, run `python -m sripple --version`. For this release it prints **SRipple 0.6.2**.
 
 For additional launch options, run `sripple notebook --help`.
 
@@ -155,7 +155,7 @@ If you share the software, preserve the applicable notices and follow the GPL re
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.6.1) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
+> Abbas, Aser (2026). *SRipple* (Version 0.6.2) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 [CITATION.cff](CITATION.cff) · [BibTeX](CITATION.bib). 
 

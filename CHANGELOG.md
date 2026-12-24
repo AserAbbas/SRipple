@@ -1,5 +1,10 @@
 # SRipple changes
 
+## 0.6.2
+
+- Prevent a rounding error at the end of a solid layer or water column from creating an extra element. Affected models could return incorrect phase velocities, attenuation and modal coefficients without a warning. The error could also prevent wavefield decomposition. Recheck earlier layered modal calculations if you did not verify the modes independently. The direct waveform integration is unchanged.
+- Update the brief acknowledgement at the end of the opening cell in both notebooks.
+
 ## 0.6.1
 
 - Check the actual resolution of finite layers and water during adaptive modal calculations. Very coarse inputs that exhausted the refinement budget now report unverified results. Recheck earlier modal calculations that used a coarse user-defined mesh.

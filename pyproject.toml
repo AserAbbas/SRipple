@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sripple"
-version = "0.6.1"
+version = "0.6.2"
 description = "Seismic wave modelling in layered elastic and viscoelastic media, including Scholte, Rayleigh and Love waves"
 readme = "docs/PYPI.md"
 keywords = ["seismology", "surface waves", "MASW", "Rayleigh", "Scholte", "Love", "attenuation", "dispersion"]

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Build and test only, or upload the tagged 0.6.1 release to public PyPI
+        description: Build and test only, or upload the tagged 0.6.2 release to public PyPI
         type: choice
         required: true
         default: check
@@ -65,8 +65,8 @@ jobs:
           python -m pip install --disable-pip-version-check build twine
           python -m build
           python -m twine check --strict dist/*
-          test -f dist/sripple-0.6.1-py3-none-any.whl
-          test -f dist/sripple-0.6.1.tar.gz
+          test -f dist/sripple-0.6.2-py3-none-any.whl
+          test -f dist/sripple-0.6.2.tar.gz
       - name: Run both installed notebooks and verify the reference arrays
         env:
           OPENBLAS_NUM_THREADS: '1'
@@ -74,7 +74,7 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/sripple"
           source "$RUNNER_TEMP/sripple/bin/activate"
-          python -m pip install "dist/sripple-0.6.1-py3-none-any.whl"
+          python -m pip install "dist/sripple-0.6.2-py3-none-any.whl"
           python -m pip check
           cd "$RUNNER_TEMP"
           mkdir sripple-example
@@ -82,7 +82,7 @@ jobs:
           cmp sripple-example/synthetic_simulation.ipynb "$VIRTUAL_ENV/share/sripple/examples/synthetic_simulation.ipynb"
           sripple notebook decomposition --copy-only --directory sripple-example
           cmp sripple-example/wavefield_decomposition.ipynb "$VIRTUAL_ENV/share/sripple/examples/wavefield_decomposition.ipynb"
-          python -c "import sripple; assert sripple.__version__ == '0.6.1'"
+          python -c "import sripple; assert sripple.__version__ == '0.6.2'"
           python "$VIRTUAL_ENV/share/sripple/verification/thin_layer_reference.py"
           python "$VIRTUAL_ENV/share/sripple/verification/check_notebooks.py" check-output
       - name: Record checksums
@@ -91,18 +91,18 @@ jobs:
         with:
           name: sripple-distributions
           path: |
-            dist/sripple-0.6.1-py3-none-any.whl
-            dist/sripple-0.6.1.tar.gz
+            dist/sripple-0.6.2-py3-none-any.whl
+            dist/sripple-0.6.2.tar.gz
           if-no-files-found: error
           retention-days: 7
 
   publish:
-    if: github.repository == 'AserAbbas/SRipple' && github.ref == 'refs/tags/v0.6.1' && inputs.mode == 'publish'
+    if: github.repository == 'AserAbbas/SRipple' && github.ref == 'refs/tags/v0.6.2' && inputs.mode == 'publish'
     needs: [build, tests, quality, documentation]
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/sripple/0.6.1/
+      url: https://pypi.org/project/sripple/0.6.2/
     permissions:
       id-token: write
     steps:

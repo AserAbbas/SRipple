@@ -107,7 +107,7 @@ def configure(ns, switches):
             "legend.framealpha": 0.93,
         }
     )
-    print(f"SRipple 0.6.1   |   PNG {ns['FIGURE_DPI']} dpi" + (" + PDF" if ns["SAVE_PDF"] else ""))
+    print(f"SRipple 0.6.2   |   PNG {ns['FIGURE_DPI']} dpi" + (" + PDF" if ns["SAVE_PDF"] else ""))
     # A launcher copy can be anywhere, so ../ links to the source tree break.
     # Report the location of the version-matched guide instead.
     import sys

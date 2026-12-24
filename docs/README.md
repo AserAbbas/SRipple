@@ -20,6 +20,6 @@ The saved `notebook_settings.json` records the inputs you executed. The file `si
 
 If you use SRipple in your research, teaching, or professional consulting, please cite the version you used.
 
-> Abbas, Aser (2026). *SRipple* (Version 0.6.1) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
+> Abbas, Aser (2026). *SRipple* (Version 0.6.2) [Computer software]. Zenodo (all versions). [https://doi.org/10.5281/zenodo.25410572](https://doi.org/10.5281/zenodo.25410572)
 
 Please also cite the [methods you use](../METHODS.md). [Citation file](../CITATION.cff) · [BibTeX](../CITATION.bib) · [GNU GPL version 3 or later](../LICENSE.txt)

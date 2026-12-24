@@ -1,6 +1,6 @@
 # SRipple
 
-**SRipple 0.6.1**
+**SRipple 0.6.2**
 
 SRipple simulates seismic waveforms on land and offshore. Two interactive notebooks let you model what a sensor records and explore which waves contribute to the motion.
 
@@ -61,7 +61,7 @@ The source folder includes `DEPTH.md`, `docs/DECOMPOSITION.md` and `METHODS.md` 
 - **JupyterLab shows a file list**. Open the notebook named in the terminal.
 - **Notebook cannot import SRipple**. Select the Python environment where you installed SRipple under **Kernel → Change Kernel**, then run all cells again.
 
-To check your installation, run `python -m sripple --version`. For this release it prints **SRipple 0.6.1**.
+To check your installation, run `python -m sripple --version`. For this release it prints **SRipple 0.6.2**.
 
 ## License and citation
 

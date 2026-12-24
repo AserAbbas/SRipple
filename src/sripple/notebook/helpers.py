@@ -146,13 +146,13 @@ def notice(text, kind="info"):
     )
 
 
-def setup_notebook(expected_version="0.6.1", *, show_tables=True):
+def setup_notebook(expected_version="0.6.2", *, show_tables=True):
     """Load the source supplied with this notebook and check its version.
     
     Parameters
     ----------
     expected_version : str, optional
-        Default: '0.6.1'.
+        Default: '0.6.2'.
         Required package version; retain the supplied value.
     show_tables : bool, optional
         Default: True.
